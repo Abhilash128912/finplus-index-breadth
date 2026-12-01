@@ -23,8 +23,8 @@ from finplus_core.utils.logger import get_finplus_logger
 logger = get_finplus_logger("NTFYDispatcher")
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
-# App 1 broadcasts exclusively to Finplus-Breadth to prevent duplicating App 2's master alerts
-DEFAULT_TOPICS = ["Finplus-Breadth"]
+# Index Breadth broadcasts market info to Finplus-Market only
+DEFAULT_TOPICS = ["Finplus-Market"]  # trend, regime flips, BTST; trade alerts come from the Journal
 
 
 def _safe_header_title(title: str) -> str:
@@ -45,13 +45,13 @@ class NTFYDispatcher:
         topic: Optional[str] = None,
         topics: Optional[List[str]] = None,
     ) -> None:
-        custom_topic = os.getenv("NTFY_TOPIC")
+        custom_topic = os.getenv("MARKET_NTFY_TOPIC")  # old NTFY_TOPIC (e.g. Finplus-Delta) ignored on purpose
         if topics:
             self.topics = list(topics)
         elif topic:
             self.topics = [topic]
-        elif custom_topic and custom_topic not in DEFAULT_TOPICS:
-            self.topics = [custom_topic] + DEFAULT_TOPICS
+        elif custom_topic:
+            self.topics = [custom_topic]
         else:
             self.topics = list(DEFAULT_TOPICS)
 
