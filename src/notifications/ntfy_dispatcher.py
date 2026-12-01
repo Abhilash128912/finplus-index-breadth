@@ -37,6 +37,14 @@ def _safe_header_title(title: str) -> str:
         return f"=?utf-8?b?{encoded}?="
 
 
+def _num(v) -> str:
+    """Shows a real value with 2 decimals, or N/A - never a made-up default."""
+    try:
+        return f"{float(v):.2f}" if v is not None else "N/A"
+    except (TypeError, ValueError):
+        return "N/A"
+
+
 class NTFYDispatcher:
     """Dispatches push notifications to ntfy.sh with multi-topic redundancy."""
 
@@ -155,7 +163,7 @@ class NTFYDispatcher:
             f"REGIME TRANSITION: {prev_label} -> {new_label} (CTI: {score_label})",
             f"Equities: {eq_dir.get('action', 'CAUTION')}",
             f"Options: {opt_dir.get('action', 'NO TRADE')}",
-            f"Drivers: ADR {adr}:1 ({adv} Adv / {dec} Dec) | VIX {vix_info.get('value', 15.5):.2f} | PCR {deriv_info.get('index_options_pcr', 0.85):.2f}",
+            f"Drivers: ADR {adr}:1 ({adv} Adv / {dec} Dec) | VIX {_num(vix_info.get('value'))} | PCR {_num(deriv_info.get('index_options_pcr'))}",
             f"Cockpit: https://finplus-index-breadth.onrender.com"
         ]
 

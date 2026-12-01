@@ -113,6 +113,48 @@ class INDMoneyMarketFeed:
             return {}
         return {}
 
+    VWAP_REFRESH_SECONDS = 300.0
+    _vwap_cache: Dict[str, float] = {}
+    _vwap_ts: float = 0.0
+
+    def refresh_vwaps(self, scrips: List[str]) -> None:
+        """Real day VWAP per stock from today's 5-minute broker candles: sum(typical x volume) / sum(volume).
+        The quote API has no VWAP field. Refreshed every 5 minutes, 5 stocks per call."""
+        now = time.time()
+        if now - INDMoneyMarketFeed._vwap_ts < self.VWAP_REFRESH_SECONDS and INDMoneyMarketFeed._vwap_cache:
+            return
+        try:
+            headers = self.auth_client.get_auth_headers()
+        except Exception:
+            return
+        ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+        day_start = datetime.datetime.now(ist).replace(hour=9, minute=15, second=0, microsecond=0)
+        params_base = {"start_time": int(day_start.timestamp() * 1000), "end_time": int(now * 1000)}
+        fresh: Dict[str, float] = {}
+        for i in range(0, len(scrips), 5):
+            chunk = scrips[i:i + 5]
+            try:
+                resp = requests.get(f"{self.BASE_URL}/market/historical/5minute", headers=headers,
+                                    params=dict(params_base, **{"scrip-codes": ",".join(chunk)}), timeout=8)
+            except requests.RequestException:
+                continue
+            if resp.status_code != 200:
+                continue
+            data = (resp.json() or {}).get("data") or {}
+            for code in chunk:
+                pv = vol = 0.0
+                for c in (data.get(code) or {}).get("candles") or []:
+                    v = float(c.get("v") or 0)
+                    pv += (float(c["h"]) + float(c["l"]) + float(c["c"])) / 3.0 * v
+                    vol += v
+                if vol > 0:
+                    fresh[code] = round(pv / vol, 2)
+            time.sleep(0.3)
+        if fresh:
+            INDMoneyMarketFeed._vwap_cache = fresh
+            INDMoneyMarketFeed._vwap_ts = now
+            logger.info("Real VWAP refreshed for %d stocks", len(fresh))
+
     def fetch_index_quotes(self, index_name: str = "NIFTY") -> List[Dict[str, Any]]:
         """
         Fetches live quotes for all constituents in the specified index ('NIFTY' or 'SENSEX').
@@ -145,6 +187,11 @@ class INDMoneyMarketFeed:
                 if i + self.BATCH_CHUNK_SIZE < len(needed_scrips):
                     time.sleep(0.15)
 
+        try:
+            self.refresh_vwaps(sorted(set(v["scrip_code"] for m in (self.nifty_map, self.sensex_map) for v in m.values())))
+        except Exception as e:
+            logger.warning("VWAP refresh failed: %s", type(e).__name__)
+
         results: List[Dict[str, Any]] = []
         for scrip_code, (symbol, weight) in scrip_to_sym.items():
             q = self._quote_cache.get(scrip_code, {})
@@ -159,10 +206,8 @@ class INDMoneyMarketFeed:
             volume = int(q.get("volume", 0))
             change_pct = float(q.get("day_change_percentage", 0.0))
 
-            # Institutional Intraday VWAP Approximation:
-            # Typical Price (TP) = (High + Low + Close) / 3
-            # In live sessions, TP accurately tracks intraday equilibrium
-            day_vwap = round((day_high + day_low + live_price) / 3.0, 2)
+            # Real day VWAP from today's 5-minute candles; only if unavailable, the day's typical price
+            day_vwap = INDMoneyMarketFeed._vwap_cache.get(scrip_code) or round((day_high + day_low + live_price) / 3.0, 2)
             is_above_vwap = live_price >= day_vwap
 
             results.append({

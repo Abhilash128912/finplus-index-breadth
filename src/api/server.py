@@ -155,83 +155,6 @@ async def get_health_status() -> Dict[str, Any]:
     }
 
 
-@app.post("/api/admin/set-token")
-async def admin_set_token(request: Request) -> Dict[str, Any]:
-    """
-    Protected by ADMIN_TOKEN env var (Bearer token).
-    Receives {"token": "..."} to hot-reload INDstocks access token in-memory and in cache.
-    """
-    admin_token = os.getenv("ADMIN_TOKEN") or "finplus-admin-secret-2026"
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Unauthorized: Missing Bearer token")
-    token = auth_header.split(" ", 1)[1].strip()
-    if not hmac.compare_digest(token, admin_token):
-        raise HTTPException(status_code=403, detail="Forbidden: Invalid ADMIN_TOKEN")
-
-    try:
-        body = await request.json()
-        new_token = body.get("token", "").strip()
-        if not new_token or len(new_token) < 20:
-            raise HTTPException(status_code=400, detail="Missing or invalid token string")
-
-        if hasattr(scheduler, "feed"):
-            if not getattr(scheduler.feed, "auth_client", None):
-                from finplus_core.auth import INDMoneyAuthClient
-                scheduler.feed.auth_client = INDMoneyAuthClient(access_token=new_token, auth_role="client")
-            auth_c = scheduler.feed.auth_client
-            with auth_c._sync_refresh_lock:
-                auth_c.access_token = new_token
-                auth_c._save_token_to_file(new_token)
-                os.environ["INDMONEY_ACCESS_TOKEN"] = new_token
-            ver = await asyncio.to_thread(auth_c.verify_connection)
-            return {"status": "SUCCESS", "token_length": len(new_token), "verification": ver}
-        return JSONResponse(status_code=500, content={"status": "ERROR", "message": "feed not configured on scheduler"})
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error during breadth admin set-token: {e}")
-        return JSONResponse(status_code=500, content={"status": "ERROR", "message": str(e)})
-
-
-@app.get("/api/auth/token")
-async def get_active_auth_token(request: Request) -> Dict[str, Any]:
-    """
-    Returns the active INDstocks broker session token held by this client service.
-    Protected by Bearer ADMIN_TOKEN.
-    """
-    admin_token = os.getenv("ADMIN_TOKEN") or "finplus-admin-secret-2026"
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Unauthorized: Missing Bearer token")
-
-    token = auth_header.split(" ", 1)[1].strip()
-    if not hmac.compare_digest(token, admin_token):
-        raise HTTPException(status_code=403, detail="Forbidden: Invalid ADMIN_TOKEN")
-
-    held_token = None
-    exp_iso = None
-    if hasattr(scheduler, "feed") and getattr(scheduler.feed, "auth_client", None):
-        auth_c = scheduler.feed.auth_client
-        held_token = auth_c.access_token
-        if held_token:
-            exp_dt = auth_c.get_token_expiration(held_token)
-            exp_iso = exp_dt.isoformat() if exp_dt else None
-
-    if not held_token:
-        held_token = os.getenv("INDMONEY_ACCESS_TOKEN") or os.getenv("INDSTOCKS_TOKEN")
-
-    if not held_token:
-        raise HTTPException(status_code=503, detail="No active broker token available on client")
-
-    return {
-        "status": "SUCCESS",
-        "token": held_token,
-        "expiry": exp_iso,
-        "role": "client"
-    }
-
-
 @app.api_route("/api/regime", methods=["GET", "HEAD"])
 async def get_market_regime() -> Dict[str, Any]:
     """Returns the intraday market trend regime and equity/option trading directives."""
@@ -301,36 +224,6 @@ async def get_btst_status() -> Dict[str, Any]:
     if not scheduler.latest_btst_result:
         await asyncio.to_thread(scheduler.refresh_breadth)
     return scheduler.latest_btst_result
-
-
-@app.post("/api/trigger-test-alert")
-async def trigger_test_alert(mode: str = "both", topic: str = "") -> Dict[str, Any]:
-    """
-    Manually triggers test push notifications to registered NTFY topics (Finplus-Delta & Finplus-Breadth).
-    """
-    snapshot = await asyncio.to_thread(scheduler.refresh_breadth)
-    dispatcher = NTFYDispatcher(topics=[topic]) if topic else scheduler.dispatcher
-
-    dispatched = []
-    if mode in ("pulse", "both"):
-        p_ok = dispatcher.send_periodic_breadth_pulse(snapshot)
-        dispatched.append({"type": "breadth_pulse", "success": p_ok, "topics": dispatcher.topics})
-
-    if mode in ("btst", "both"):
-        btst_test = IndexBTSTEngine.evaluate_btst(
-            scheduler.latest_nifty_breadth,
-            scheduler.latest_sensex_breadth,
-            broad_market=scheduler.latest_broad_market,
-            force_evaluation=True,
-        )
-        b_ok = dispatcher.send_btst_recommendation(btst_test)
-        dispatched.append({"type": "btst_recommendation", "success": b_ok, "topics": dispatcher.topics, "data": btst_test})
-
-    return {
-        "status": "DISPATCH_COMPLETED",
-        "topics": dispatcher.topics,
-        "results": dispatched,
-    }
 
 
 @app.websocket("/ws/live")

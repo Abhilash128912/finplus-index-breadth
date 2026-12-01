@@ -477,6 +477,7 @@ def test_http_error_yields_unavailable_with_value_none(monkeypatch):
     import finplus_index_breadth.feeds.nse_broad_market_feed as feed_module
 
     feed = NSEBroadMarketFeed()
+    feed.auth_client = _StubAuth()  # a broker token is present; the broker call itself fails
     monkeypatch.setattr(feed_module, "is_regular_nse_market_open", lambda *args, **kwargs: True)
 
     class MockErrResp:
@@ -503,6 +504,7 @@ def test_sensex_failure_does_not_mark_broad_market_stale(monkeypatch):
     import finplus_index_breadth.feeds.nse_broad_market_feed as feed_module
 
     feed = NSEBroadMarketFeed()
+    feed.auth_client = _StubAuth()  # a broker token is present; the broker call itself fails
     monkeypatch.setattr(feed_module, "is_regular_nse_market_open", lambda *args, **kwargs: True)
 
     # Mock Sensex 403 failure
@@ -536,3 +538,9 @@ def test_sensex_failure_does_not_mark_broad_market_stale(monkeypatch):
     assert res["nifty_spot"] == 25500.0
 
 
+
+
+class _StubAuth:
+    access_token = "test-token"
+    def get_auth_headers(self):
+        return {"Authorization": "test-token", "Accept": "application/json"}

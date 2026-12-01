@@ -387,7 +387,7 @@ class NSEBroadMarketFeed:
             logger.warning("Failed to fetch NSE marketStatus: %s", exc)
 
         # 5. Fetch Derivatives Snapshot (Index Options PCR & Open Interest)
-        pcr_val = 0.85
+        pcr_val = None  # unknown unless NSE returns it (never a made-up neutral value)
         index_opt_oi = 0
         stock_opt_oi = 0
         try:
@@ -396,7 +396,8 @@ class NSEBroadMarketFeed:
                 stats = r_deriv.json().get("fo", {}).get("onlineTradeStats", [])
                 for st in stats:
                     if st.get("product") == "OPTIDX":
-                        pcr_val = round(float(st.get("putCallRatio", 0.85)), 2)
+                        pcr_raw = st.get("putCallRatio")
+                        pcr_val = round(float(pcr_raw), 2) if pcr_raw not in (None, "") else None
                         index_opt_oi = int(st.get("oivalue", 0))
                     elif st.get("product") == "OPTSTK":
                         stock_opt_oi = int(st.get("oivalue", 0))
@@ -445,9 +446,10 @@ class NSEBroadMarketFeed:
         small_dec = int(nifty_small.get("declines") or 0)
         small_unc = int(nifty_small.get("unchanged") or 0)
 
-        live_broad_adv = n500_adv + mid_adv + small_adv
-        live_broad_dec = n500_dec + mid_dec + small_dec
-        live_broad_unc = n500_unc + mid_unc + small_unc
+        # Nifty 500 already contains the Midcap 150 and Smallcap 250 stocks: do not add them again
+        live_broad_adv = n500_adv
+        live_broad_dec = n500_dec
+        live_broad_unc = n500_unc
 
         if is_market_live and (live_broad_adv + live_broad_dec) > 0:
             full_adv = live_broad_adv
@@ -473,18 +475,8 @@ class NSEBroadMarketFeed:
             self.last_errors["nse_breadth"] = "NSE broad market data missing or failed"
             self.fetched_at["nse_breadth"] = now_ts
 
-        # Non-zero segment fallback for Cloud/Datacenter environments
-        if n500_adv == 0 and n500_dec == 0 and full_adv is not None and full_adv > 0:
-            ratio = full_adv / max(full_adv + full_dec, 1)
-            n50_adv = max(1, int(round(ratio * 50)))
-            n50_dec = 50 - n50_adv
-            n500_adv = max(1, int(round(ratio * 500)))
-            n500_dec = 500 - n500_adv
-            mid_adv = max(1, int(round(ratio * 150)))
-            mid_dec = 150 - mid_adv
-            small_adv = max(1, int(round(ratio * 250)))
-            small_dec = 250 - small_adv
-        else:
+        # Segment counts only when NSE actually returns them (no estimated segment breadth)
+        if True:
             n50_adv = int(nifty_50["advances"]) if nifty_50.get("advances") is not None else (n500_adv if n500_adv > 0 else None)
             n50_dec = int(nifty_50["declines"]) if nifty_50.get("declines") is not None else (n500_dec if n500_dec > 0 else None)
 
