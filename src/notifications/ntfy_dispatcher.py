@@ -45,6 +45,24 @@ def _num(v) -> str:
         return "N/A"
 
 
+def relay_via_journal(title: str, message: str, ntfy_priority: int = 3) -> bool:
+    """Phone messages go through the Journal's /api/notify (Pushover). ntfy.sh blocks Render's
+    shared IP (HTTP 429), so ntfy is only the fallback. Market info is sent quietly."""
+    import os as _os
+    import requests as _rq
+    key = _os.getenv("ADMIN_TOKEN", "").strip()
+    if not key:
+        return False
+    url = _os.getenv("JOURNAL_URL", "https://finplus-trading-journal.onrender.com").rstrip("/") + "/api/notify"
+    prio = 0 if int(ntfy_priority or 3) >= 4 else -1
+    try:
+        r = _rq.post(url, json={"title": title[:250], "message": message[:1024], "priority": prio},
+                     headers={"Authorization": f"Bearer {key}"}, timeout=60)
+        return r.status_code == 200 and bool(r.json().get("delivered"))
+    except Exception:
+        return False
+
+
 class NTFYDispatcher:
     """Dispatches push notifications to ntfy.sh with multi-topic redundancy."""
 
@@ -100,6 +118,11 @@ class NTFYDispatcher:
             headers["Click"] = click_url
         if actions:
             headers["Actions"] = actions
+
+        # Preferred route: Journal -> Pushover (ntfy.sh blocks Render's shared IP)
+        if relay_via_journal(title, message, priority):
+            logger.info("Notification delivered via Journal/Pushover: %s", title)
+            return True
 
         any_success = False
         for top in self.topics:
