@@ -52,7 +52,35 @@ class RegimeLog:
                       (ts, now.date().isoformat(), int((result.get("trend") or {}).get("score") or 0),
                        result.get("regime"), float(spot)))
         self._last = ts
+        self._push_to_archive({"ts": now.isoformat(timespec="seconds"),
+                               "score": int((result.get("trend") or {}).get("score") or 0),
+                               "regime": result.get("regime"), "nifty": float(spot),
+                               "adv": (result.get("metrics") or {}).get("broad_market_advances"),
+                               "dec": (result.get("metrics") or {}).get("broad_market_declines")})
         return True
+
+    @staticmethod
+    def _push_to_archive(item: Dict[str, Any]) -> None:
+        """Keeps a permanent copy in the Journal's database (Render's disk is wiped on every restart)."""
+        key = os.getenv("ADMIN_TOKEN", "").strip()
+        if not key or not (os.getenv("RENDER") or os.getenv("REGIME_ARCHIVE_PUSH") == "1"):
+            return
+
+        def send() -> None:
+            import requests
+            url = os.getenv("JOURNAL_URL", "https://finplus-trading-journal.onrender.com").rstrip("/") + "/api/archive/regime"
+            for wait in (0, 10, 30):
+                if wait:
+                    import time
+                    time.sleep(wait)
+                try:
+                    r = requests.post(url, json={"items": [item]}, headers={"Authorization": f"Bearer {key}"}, timeout=30)
+                    if r.status_code == 200:
+                        return
+                except Exception:
+                    pass
+
+        threading.Thread(target=send, daemon=True).start()
 
     def scorecard(self, days: int = 30) -> Dict[str, Any]:
         since = (datetime.datetime.now(IST) - datetime.timedelta(days=days)).timestamp()
