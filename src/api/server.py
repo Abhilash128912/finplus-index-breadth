@@ -152,6 +152,7 @@ async def get_health_status() -> Dict[str, Any]:
         "timestamp": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).isoformat(),
         "environment": os.getenv("FINPLUS_ENVIRONMENT", "production"),
         "started_at": _STARTED_AT,
+        "version": os.getenv("RENDER_GIT_COMMIT", "")[:7] or None,
         "trend_log_entries_today": scheduler.regime_log.count_today() if hasattr(scheduler.regime_log, "count_today") else None,
     }
 
