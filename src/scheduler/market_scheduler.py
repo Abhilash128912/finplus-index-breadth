@@ -115,6 +115,8 @@ class MarketScheduler:
                     self.latest_broad_market["trend_extras"] = extras
             except Exception as ex_err:  # an extra pillar must never stop the core breadth/regime cycle
                 logger.warning("Trend extras skipped this cycle: %s", ex_err, exc_info=True)
+                if self.latest_broad_market is not None:
+                    self.latest_broad_market["trend_extras"] = {"total_points": 0, "error": f"{type(ex_err).__name__}: {ex_err}"}
 
             # 3. Evaluate Market Trend Regime & Intraday Trading Directives (Core Engine)
             self.latest_regime_result = MarketRegimeEngine.evaluate_regime(
@@ -194,7 +196,8 @@ class MarketScheduler:
             return snapshot
 
         except Exception as exc:
-            logger.error("Error during breadth refresh cycle: %s", exc)
+            logger.error("Error during breadth refresh cycle: %s", exc, exc_info=True)
+            self.last_refresh_error = f"{type(exc).__name__}: {exc}"
             return {"status": "ERROR", "message": str(exc)}
 
     async def run_loop(self) -> None:

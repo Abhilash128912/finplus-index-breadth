@@ -215,6 +215,7 @@ async def get_breadth_data() -> Dict[str, Any]:
         "nifty": nifty,
         "sensex": sensex,
         "market_regime": regime,
+        "last_refresh_error": getattr(scheduler, "last_refresh_error", None),
     }
 
 
