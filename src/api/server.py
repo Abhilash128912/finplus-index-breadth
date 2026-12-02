@@ -219,6 +219,22 @@ async def get_breadth_data() -> Dict[str, Any]:
     }
 
 
+_LAST_TEST_ALERT = {"at": 0.0}
+
+
+@app.post("/api/trigger-test-alert")
+def trigger_test_alert() -> Dict[str, Any]:
+    """Sends one test message to the phone (Pushover via the Journal). At most once a minute."""
+    import time as _t
+    from finplus_index_breadth.notifications.ntfy_dispatcher import relay_via_journal
+    if _t.time() - _LAST_TEST_ALERT["at"] < 60:
+        return {"delivered": False, "reason": "Wait a minute before sending another test."}
+    _LAST_TEST_ALERT["at"] = _t.time()
+    now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).strftime("%H:%M IST")
+    ok = relay_via_journal("FinPlus test", f"Market Breadth test message at {now}. Phone alerts are working.", 4)
+    return {"delivered": ok, "reason": None if ok else "Not sent (laptop copy stays quiet, or the Journal is unreachable)."}
+
+
 @app.get("/api/regime/scorecard")
 async def regime_scorecard(days: int = 30):
     """How often each trend call was right, measured against Nifty 30 minutes later."""

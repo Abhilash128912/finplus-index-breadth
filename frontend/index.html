@@ -63,16 +63,10 @@
         <span id="last-update" class="text-emerald-400 font-bold">--:--:-- IST</span>
       </div>
 
-      <!-- NTFY Quick Trigger & Topic Config -->
-      <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 p-1 rounded-xl">
-        <input type="text" id="ntfy-topic-input" value="Finplus-Breadth" title="Your NTFY Topic" class="bg-slate-950 text-emerald-400 text-xs px-2 py-1 rounded border border-slate-800 font-mono w-28 focus:outline-none focus:border-emerald-500" placeholder="Topic name">
-        <button onclick="triggerCustomAlert()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow transition active:scale-95 flex items-center gap-1">
-          <span>📲 Test Push</span>
-        </button>
-      </div>
+      <button onclick="triggerCustomAlert()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow transition active:scale-95">📲 Test phone message</button>
 
       <a id="nav-scanner-link" href="http://127.0.0.1:8001" target="_blank" class="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-lg transition active:scale-95" title="Open App #2 Stock & Options Scanner">
-        <span>🎯 Scanner Cockpit (:8001)</span>
+        <span>🎯 Stock Scanner</span>
       </a>
 
       <button onclick="openFloater()" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-lg transition active:scale-95">
@@ -522,8 +516,16 @@
   <!-- FOOTER -->
   <footer class="pt-4 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between text-xs text-slate-500 gap-2">
     <div>FinPlus+ Quantitative Intelligence • Real-Time NSE India & INDstocks Feed • Zero Fabricated Data</div>
-    <div class="mono">NTFY Topics: <b class="text-emerald-400">Finplus-Delta</b>, <b class="text-emerald-400">Finplus-Breadth</b></div>
+    <div class="mono">Phone alerts: <b class="text-emerald-400">Pushover</b> (trade calls score 90+)</div>
   </footer>
+
+  <script>
+    // On the cloud, the scanner link must open the cloud scanner, not the laptop address.
+    (function () {
+      var l = document.getElementById('nav-scanner-link');
+      if (l && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) l.href = 'https://finplus-stock-scanner.onrender.com';
+    })();
+  </script>
 
   <!-- SCRIPT -->
   <script>
@@ -1196,11 +1198,10 @@
     }
 
     async function triggerCustomAlert() {
-      const topic = document.getElementById('ntfy-topic-input').value.trim() || 'Finplus-Breadth';
       try {
-        const res = await fetch(`/api/trigger-test-alert?topic=${encodeURIComponent(topic)}`, { method: 'POST' });
-        const json = await res.json();
-        alert(`Test push sent to ntfy.sh/${topic}!\nCheck your phone.`);
+        const res = await fetch('/api/trigger-test-alert', { method: 'POST' });
+        const j = await res.json();
+        alert(j.delivered ? 'Test message sent to your phone (Pushover). Check your phone.' : ('Not sent: ' + (j.reason || 'unknown')));
       } catch (err) {
         alert('Alert trigger error: ' + err.message);
       }

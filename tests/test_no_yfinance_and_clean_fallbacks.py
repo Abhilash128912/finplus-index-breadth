@@ -27,6 +27,12 @@ FORBIDDEN_NUMBERS = [
 FORBIDDEN_PATTERNS = ["yfinance", "yf.", "finance.yahoo", "^BSESN", "^NSEI", "^INDIAVIX"]
 
 
+
+@pytest.fixture(autouse=True)
+def _fake_broker_token(monkeypatch):
+    """These tests mock the HTTP replies, so they only need some token to be present."""
+    monkeypatch.setenv("INDMONEY_ACCESS_TOKEN", "test-token")
+
 def test_src_has_zero_yfinance_and_yahoo():
     """Verify that no file in src/ imports yfinance or contains Yahoo endpoints."""
     violations = []
