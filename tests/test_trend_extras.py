@@ -39,10 +39,14 @@ def test_regime_log_scorecard(tmp_path):
     log = RegimeLog(path=str(tmp_path / "r.db"))
     t = datetime.datetime(2026, 12, 2, 10, 0, tzinfo=IST)
     def res(spot, regime="UPTREND"):
-        return {"data_status": "OK", "regime": regime, "trend": {"score": 40}, "metrics": {"nifty_spot": spot}}
+        return {"data_status": "OK", "regime": regime, "trend": {"score": 40}, "metrics": {"nifty_spot": spot, "broad_market_advances": 900, "broad_market_declines": 1900}}
     for i, spot in enumerate([26000, 26010, 26020, 26030, 26040, 26050, 26060, 26070]):
         log._last = 0
         log.record(res(spot), now=t + datetime.timedelta(minutes=5 * i))
     card = log.scorecard(days=3650)
     up = card["by_regime"][0]
     assert up["regime"] == "UPTREND" and up["right_pct"] == 100.0 and up["calls"] >= 1
+    log._last = 0   # a 500-stock fallback reading is not saved
+    assert log.record({"data_status": "OK", "regime": "UPTREND", "trend": {"score": 40},
+                       "metrics": {"nifty_spot": 1, "broad_market_advances": 120, "broad_market_declines": 380}},
+                      now=t + datetime.timedelta(hours=2)) is False

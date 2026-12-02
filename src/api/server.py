@@ -151,8 +151,12 @@ async def get_health_status() -> Dict[str, Any]:
         "service": "FinPlus+ Index Breadth & BTST Engine",
         "timestamp": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).isoformat(),
         "environment": os.getenv("FINPLUS_ENVIRONMENT", "production"),
-        "ntfy_topics": scheduler.dispatcher.topics,
+        "started_at": _STARTED_AT,
+        "trend_log_entries_today": scheduler.regime_log.count_today() if hasattr(scheduler.regime_log, "count_today") else None,
     }
+
+
+_STARTED_AT = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M:%S")
 
 
 @app.api_route("/api/regime", methods=["GET", "HEAD"])

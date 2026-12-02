@@ -47,6 +47,9 @@ class RegimeLog:
         spot = (result.get("metrics") or {}).get("nifty_spot")
         if not spot:
             return False
+        m = result.get("metrics") or {}
+        if (m.get("broad_market_advances") or 0) + (m.get("broad_market_declines") or 0) < 1500:
+            return False   # 500-stock fallback reading (e.g. just after a restart): not the real exchange breadth
         with self._lock, self._conn() as c:
             c.execute("INSERT OR REPLACE INTO regime_log VALUES (?, ?, ?, ?, ?)",
                       (ts, now.date().isoformat(), int((result.get("trend") or {}).get("score") or 0),
@@ -58,6 +61,11 @@ class RegimeLog:
                                "adv": (result.get("metrics") or {}).get("broad_market_advances"),
                                "dec": (result.get("metrics") or {}).get("broad_market_declines")})
         return True
+
+    def count_today(self) -> int:
+        with self._conn() as c:
+            return c.execute("SELECT COUNT(*) FROM regime_log WHERE day = ?",
+                             (datetime.datetime.now(IST).date().isoformat(),)).fetchone()[0]
 
     @staticmethod
     def _push_to_archive(item: Dict[str, Any]) -> None:
