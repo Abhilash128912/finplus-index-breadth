@@ -342,10 +342,31 @@ class NSEBroadMarketFeed:
 
     def _nse_get(self, url: str, ttl: Optional[float] = None, timeout: float = 4.0) -> "NSEBroadMarketFeed._Cached":
         cache = self.__dict__.setdefault("_nse_cache", {})
+        busy = self.__dict__.setdefault("_nse_busy", set())
         now = time.time()
         hit = cache.get(url)
         if hit and now - hit[0] < (ttl or self.NSE_CACHE_SECONDS):
             return hit[1]
+        if hit and now - hit[0] < 300:
+            # Stale but recent: answer now, refresh in the background (NSE can be slow from some networks)
+            if url not in busy:
+                busy.add(url)
+
+                def bg() -> None:
+                    try:
+                        self._nse_fetch_into_cache(url, timeout)
+                    except Exception as exc:
+                        logger.debug("NSE background refresh failed for %s: %s", url, exc)
+                    finally:
+                        busy.discard(url)
+
+                threading.Thread(target=bg, daemon=True).start()
+            return hit[1]
+        return self._nse_fetch_into_cache(url, timeout)
+
+    def _nse_fetch_into_cache(self, url: str, timeout: float = 4.0) -> "NSEBroadMarketFeed._Cached":
+        cache = self.__dict__.setdefault("_nse_cache", {})
+        now = time.time()
         r = self.session.get(url, headers=self.HEADERS, timeout=timeout)
         payload = None
         if r.status_code == 200:
