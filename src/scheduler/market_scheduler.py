@@ -38,7 +38,7 @@ class MarketScheduler:
         feed: Optional[INDMoneyMarketFeed] = None,
         broad_feed: Optional[NSEBroadMarketFeed] = None,
         dispatcher: Optional[NTFYDispatcher] = None,
-        poll_interval_seconds: int = 10,
+        poll_interval_seconds: int = 5,
     ) -> None:
         self.feed = feed or INDMoneyMarketFeed()
         self.broad_feed = broad_feed or NSEBroadMarketFeed()
@@ -100,18 +100,21 @@ class MarketScheduler:
                                          "timestamp": datetime.datetime.now(tz=IST).isoformat()})
 
             # 2b. Extra trend pillars: Nifty price structure, breadth momentum, sectors, option-chain OI change
-            bm = self.latest_broad_market or {}
-            broad = bm.get("broad_market") or {}
-            self.breadth_momentum.add(broad.get("advances"), broad.get("declines"), broad.get("total_stocks_evaluated"))
-            extras = {
-                "price": self.nifty_structure.evaluate(bm.get("nifty_spot")),
-                "breadth_momentum": self.breadth_momentum.evaluate(),
-                "sectors": trend_extras.sector_points((bm.get("sector_rotation") or {}).get("sectors") or []),
-                "oi_change": trend_extras.oi_change_points(bm.get("derivatives") or {}),
-            }
-            extras["total_points"] = sum(int(v.get("points") or 0) for v in extras.values() if isinstance(v, dict))
-            if self.latest_broad_market is not None:
-                self.latest_broad_market["trend_extras"] = extras
+            try:
+                bm = self.latest_broad_market or {}
+                broad = bm.get("broad_market") or {}
+                self.breadth_momentum.add(broad.get("advances"), broad.get("declines"), broad.get("total_stocks_evaluated"))
+                extras = {
+                    "price": self.nifty_structure.evaluate(bm.get("nifty_spot")),
+                    "breadth_momentum": self.breadth_momentum.evaluate(),
+                    "sectors": trend_extras.sector_points((bm.get("sector_rotation") or {}).get("sectors") or []),
+                    "oi_change": trend_extras.oi_change_points(bm.get("derivatives") or {}),
+                }
+                extras["total_points"] = sum(int(v.get("points") or 0) for v in extras.values() if isinstance(v, dict))
+                if self.latest_broad_market is not None:
+                    self.latest_broad_market["trend_extras"] = extras
+            except Exception as ex_err:  # an extra pillar must never stop the core breadth/regime cycle
+                logger.warning("Trend extras skipped this cycle: %s", ex_err, exc_info=True)
 
             # 3. Evaluate Market Trend Regime & Intraday Trading Directives (Core Engine)
             self.latest_regime_result = MarketRegimeEngine.evaluate_regime(
