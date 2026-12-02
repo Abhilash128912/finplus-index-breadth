@@ -10,3 +10,5 @@ __pycache__/
 config/indmoney_token.json
 config/regime_state.json
 
+
+data/*.db
