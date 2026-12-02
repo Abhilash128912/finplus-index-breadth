@@ -18,6 +18,8 @@ from typing import Any, Callable, Dict, List, Optional
 from finplus_core.utils.logger import get_finplus_logger
 from finplus_index_breadth.analytics.index_btst_engine import IndexBTSTEngine
 from finplus_index_breadth.analytics.market_regime_engine import MarketRegimeEngine
+from finplus_index_breadth.analytics import trend_extras
+from finplus_index_breadth.analytics.regime_log import RegimeLog
 from finplus_index_breadth.analytics.vwap_breadth_engine import VWAPBreadthEngine
 from finplus_index_breadth.feeds.indmoney_market_feed import INDMoneyMarketFeed
 from finplus_index_breadth.feeds.nse_broad_market_feed import NSEBroadMarketFeed
@@ -36,7 +38,7 @@ class MarketScheduler:
         feed: Optional[INDMoneyMarketFeed] = None,
         broad_feed: Optional[NSEBroadMarketFeed] = None,
         dispatcher: Optional[NTFYDispatcher] = None,
-        poll_interval_seconds: int = 3,
+        poll_interval_seconds: int = 10,
     ) -> None:
         self.feed = feed or INDMoneyMarketFeed()
         self.broad_feed = broad_feed or NSEBroadMarketFeed()
@@ -57,6 +59,9 @@ class MarketScheduler:
         self._last_regime_label: Optional[str] = None
         self._history_snapshots: List[Dict[str, Any]] = []
         self._listeners: List[Callable[[Dict[str, Any]], None]] = []
+        self.nifty_structure = trend_extras.NiftyStructure(self.feed.auth_client)
+        self.breadth_momentum = trend_extras.BreadthMomentum()
+        self.regime_log = RegimeLog()
 
     def register_listener(self, callback: Callable[[Dict[str, Any]], None]) -> None:
         """Registers a callback for WebSocket streaming."""
@@ -94,12 +99,32 @@ class MarketScheduler:
                                          "change_pct": bm.get(chg_key),
                                          "timestamp": datetime.datetime.now(tz=IST).isoformat()})
 
+            # 2b. Extra trend pillars: Nifty price structure, breadth momentum, sectors, option-chain OI change
+            bm = self.latest_broad_market or {}
+            broad = bm.get("broad_market") or {}
+            self.breadth_momentum.add(broad.get("advances"), broad.get("declines"), broad.get("total_stocks_evaluated"))
+            extras = {
+                "price": self.nifty_structure.evaluate(bm.get("nifty_spot")),
+                "breadth_momentum": self.breadth_momentum.evaluate(),
+                "sectors": trend_extras.sector_points((bm.get("sector_rotation") or {}).get("sectors") or []),
+                "oi_change": trend_extras.oi_change_points(bm.get("derivatives") or {}),
+            }
+            extras["total_points"] = sum(int(v.get("points") or 0) for v in extras.values() if isinstance(v, dict))
+            if self.latest_broad_market is not None:
+                self.latest_broad_market["trend_extras"] = extras
+
             # 3. Evaluate Market Trend Regime & Intraday Trading Directives (Core Engine)
             self.latest_regime_result = MarketRegimeEngine.evaluate_regime(
                 self.latest_nifty_breadth,
                 self.latest_sensex_breadth,
                 broad_market=self.latest_broad_market,
             )
+
+            # 3b. Log the score every 5 minutes to measure it against Nifty's next 30-minute move
+            try:
+                self.regime_log.record(self.latest_regime_result)
+            except Exception as log_err:
+                logger.debug("Regime log skipped: %s", log_err)
 
             # 4. Evaluate End-of-Day BTST state (Evaluates for 3:10 - 3:30 PM)
             self.latest_btst_result = IndexBTSTEngine.evaluate_btst(

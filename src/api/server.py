@@ -218,6 +218,12 @@ async def get_breadth_data() -> Dict[str, Any]:
     }
 
 
+@app.get("/api/regime/scorecard")
+async def regime_scorecard(days: int = 30):
+    """How often each trend call was right, measured against Nifty 30 minutes later."""
+    return scheduler.regime_log.scorecard(days=max(1, min(days, 365)))
+
+
 @app.get("/api/btst")
 async def get_btst_status() -> Dict[str, Any]:
     """Returns the current BTST decision (evaluated strictly for Nifty/Sensex with exact ATM options)."""

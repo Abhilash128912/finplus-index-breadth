@@ -1,0 +1,88 @@
+"""
+FinPlus+ Breadth - regime score log and scorecard.
+
+Every 5 minutes during market hours the trend score, regime and Nifty spot are saved. The scorecard
+compares each saved score with where Nifty was ~30 minutes later, so thresholds can be tuned from
+real outcomes instead of guesses. Stored in SQLite at data/regime_log.db (REGIME_LOG_PATH to change).
+"""
+
+from __future__ import annotations
+
+import datetime
+import os
+import sqlite3
+import threading
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+UP = ("UPTREND", "STRONG_UPTREND")
+DOWN = ("DOWNTREND", "STRONG_DOWNTREND")
+FLAT_MOVE_PCT = 0.15  # a "choppy" call is right when Nifty moves less than this in 30 minutes
+
+
+class RegimeLog:
+    EVERY_SECONDS = 300
+
+    def __init__(self, path: Optional[str] = None) -> None:
+        default = Path(__file__).resolve().parent.parent.parent / "data" / "regime_log.db"
+        self.path = Path(path or os.getenv("REGIME_LOG_PATH", default))
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._last = 0.0
+        with self._conn() as c:
+            c.execute("CREATE TABLE IF NOT EXISTS regime_log (ts REAL PRIMARY KEY, day TEXT, score INTEGER, "
+                      "regime TEXT, nifty REAL)")
+
+    def _conn(self) -> sqlite3.Connection:
+        return sqlite3.connect(str(self.path), timeout=5)
+
+    def record(self, result: Dict[str, Any], now: Optional[datetime.datetime] = None) -> bool:
+        now = now or datetime.datetime.now(IST)
+        ts = now.timestamp()
+        if ts - self._last < self.EVERY_SECONDS:
+            return False
+        if (result or {}).get("data_status") in ("MARKET_CLOSED", "STALE") or result.get("regime") == "UNKNOWN":
+            return False
+        spot = (result.get("metrics") or {}).get("nifty_spot")
+        if not spot:
+            return False
+        with self._lock, self._conn() as c:
+            c.execute("INSERT OR REPLACE INTO regime_log VALUES (?, ?, ?, ?, ?)",
+                      (ts, now.date().isoformat(), int((result.get("trend") or {}).get("score") or 0),
+                       result.get("regime"), float(spot)))
+        self._last = ts
+        return True
+
+    def scorecard(self, days: int = 30) -> Dict[str, Any]:
+        since = (datetime.datetime.now(IST) - datetime.timedelta(days=days)).timestamp()
+        with self._conn() as c:
+            rows = c.execute("SELECT ts, day, score, regime, nifty FROM regime_log WHERE ts >= ? ORDER BY ts",
+                             (since,)).fetchall()
+        stats: Dict[str, Dict[str, Any]] = {}
+        j = 0
+        for i, (ts, day, score, regime, spot) in enumerate(rows):
+            later = None
+            for k in range(max(j, i + 1), len(rows)):
+                dt = rows[k][0] - ts
+                if rows[k][1] != day or dt > 35 * 60:
+                    break
+                if dt >= 27 * 60:
+                    later = rows[k]
+                    break
+            if not later:
+                continue
+            move = 100.0 * (later[4] - spot) / spot
+            right = (move > 0) if regime in UP else ((move < 0) if regime in DOWN else abs(move) < FLAT_MOVE_PCT)
+            s = stats.setdefault(regime, {"regime": regime, "calls": 0, "right": 0, "sum_move": 0.0})
+            s["calls"] += 1
+            s["right"] += 1 if right else 0
+            s["sum_move"] += move
+        out: List[Dict[str, Any]] = []
+        for s in stats.values():
+            out.append({"regime": s["regime"], "calls": s["calls"],
+                        "right_pct": round(100.0 * s["right"] / s["calls"], 1),
+                        "avg_nifty_move_30m_pct": round(s["sum_move"] / s["calls"], 3)})
+        out.sort(key=lambda x: x["regime"])
+        return {"days": days, "samples": len(rows), "by_regime": out,
+                "note": "right_pct: uptrend = Nifty higher 30 min later, downtrend = lower, choppy = moved < 0.15%"}

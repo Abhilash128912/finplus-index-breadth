@@ -330,6 +330,60 @@ class NSEBroadMarketFeed:
         except Exception as exc:
             logger.warning("Failed to prime NSE session: %s", exc)
 
+    # Every NSE page call is cached for NSE_CACHE_SECONDS so the 10 s app loop does not hammer NSE.
+    NSE_CACHE_SECONDS = 15.0
+
+    class _Cached:
+        def __init__(self, status_code: int, payload: Any) -> None:
+            self.status_code, self._payload = status_code, payload
+
+        def json(self) -> Any:
+            return self._payload
+
+    def _nse_get(self, url: str, ttl: Optional[float] = None, timeout: float = 4.0) -> "NSEBroadMarketFeed._Cached":
+        cache = self.__dict__.setdefault("_nse_cache", {})
+        now = time.time()
+        hit = cache.get(url)
+        if hit and now - hit[0] < (ttl or self.NSE_CACHE_SECONDS):
+            return hit[1]
+        r = self.session.get(url, headers=self.HEADERS, timeout=timeout)
+        payload = None
+        if r.status_code == 200:
+            try:
+                payload = r.json()
+            except ValueError:
+                payload = None
+        res = self._Cached(r.status_code if payload is not None else 599, payload)
+        if payload is not None:
+            cache[url] = (now, res)
+        return res
+
+    def _fetch_nifty_chain_pcr(self) -> Optional[Dict[str, Any]]:
+        """Nifty current-expiry option chain: OI put-call ratio and today's change in OI (cached 60 s)."""
+        try:
+            info = self._nse_get(f"{self.BASE_URL}/api/option-chain-contract-info?symbol=NIFTY", ttl=3600).json() or {}
+            today = datetime.date.today()
+            expiries = [datetime.datetime.strptime(e, "%d-%b-%Y").date() for e in info.get("expiryDates", [])]
+            exp = min((e for e in expiries if e >= today), default=None)
+            if exp is None:
+                return None
+            exp_s = exp.strftime("%d-%b-%Y")
+            chain = self._nse_get(f"{self.BASE_URL}/api/option-chain-v3?type=Indices&symbol=NIFTY&expiry={exp_s}",
+                                  ttl=60, timeout=8).json() or {}
+            filt = chain.get("filtered") or {}
+            ce_oi = float((filt.get("CE") or {}).get("totOI") or 0)
+            pe_oi = float((filt.get("PE") or {}).get("totOI") or 0)
+            ce_chg = pe_chg = 0.0
+            for row in (chain.get("records") or {}).get("data") or []:
+                ce_chg += float((row.get("CE") or {}).get("changeinOpenInterest") or 0)
+                pe_chg += float((row.get("PE") or {}).get("changeinOpenInterest") or 0)
+            if ce_oi <= 0 or pe_oi <= 0:
+                return None
+            return {"expiry": exp_s, "pcr": round(pe_oi / ce_oi, 2), "ce_oi_change": int(ce_chg), "pe_oi_change": int(pe_chg)}
+        except Exception as exc:
+            logger.warning("Nifty option chain PCR failed: %s", exc)
+            return None
+
     # Exchange-wide breadth: NSE "Live Analysis - Advances/Declines" lists every traded security.
     # Main-board equities only (series EQ, BE, BZ), ETFs excluded. Refreshed at most every 60 s.
     LIVE_ANALYSIS = (("/api/live-analysis-advance", "advance"),
@@ -392,7 +446,7 @@ class NSEBroadMarketFeed:
 
         # 1. Fetch Full Exchange Equities (~2,900 main-board stocks)
         try:
-            r_all = self.session.get(all_stocks_url, headers=self.HEADERS, timeout=2.5)
+            r_all = self._nse_get(all_stocks_url)
             if r_all.status_code == 200:
                 raw_all_stocks = r_all.json()
                 self.last_errors["nse_breadth"] = None
@@ -404,7 +458,7 @@ class NSEBroadMarketFeed:
 
         # 2. Fetch Index Segments
         try:
-            r_ind = self.session.get(all_indices_url, headers=self.HEADERS, timeout=2.5)
+            r_ind = self._nse_get(all_indices_url)
             if r_ind.status_code == 200:
                 raw_indices = r_ind.json().get("data", [])
         except Exception as exc:
@@ -412,7 +466,7 @@ class NSEBroadMarketFeed:
 
         # 3. Fetch Turnover
         try:
-            r_turn = self.session.get(turnover_url, headers=self.HEADERS, timeout=2.5)
+            r_turn = self._nse_get(turnover_url)
             if r_turn.status_code == 200:
                 turnover_data = r_turn.json().get("data", [{}])[0]
         except Exception as exc:
@@ -420,7 +474,7 @@ class NSEBroadMarketFeed:
 
         # 4. Fetch Market Status
         try:
-            r_stat = self.session.get(market_status_url, headers=self.HEADERS, timeout=2.5)
+            r_stat = self._nse_get(market_status_url)
             if r_stat.status_code == 200:
                 market_state = r_stat.json().get("marketState", [{}])[0]
         except Exception as exc:
@@ -431,7 +485,7 @@ class NSEBroadMarketFeed:
         index_opt_oi = 0
         stock_opt_oi = 0
         try:
-            r_deriv = self.session.get(f"{self.BASE_URL}/api/snapshot-derivatives", headers=self.HEADERS, timeout=2.5)
+            r_deriv = self._nse_get(f"{self.BASE_URL}/api/snapshot-derivatives")
             if r_deriv.status_code == 200:
                 stats = r_deriv.json().get("fo", {}).get("onlineTradeStats", [])
                 for st in stats:
@@ -444,13 +498,19 @@ class NSEBroadMarketFeed:
         except Exception as exc:
             logger.warning("Failed to fetch NSE snapshot-derivatives: %s", exc)
 
+        # 5b. Nifty current-expiry option chain PCR (preferred over NSE's all-expiry snapshot figure)
+        chain_pcr = self._fetch_nifty_chain_pcr()
+        pcr_source = "NIFTY_CHAIN" if chain_pcr else ("NSE_SNAPSHOT_ALL_EXPIRIES" if pcr_val is not None else None)
+        if chain_pcr:
+            pcr_val = chain_pcr["pcr"]
+
         # 6. Fetch Nifty Near-Month Futures (Basis & Discount/Premium)
         fut_basis = None
         fut_premium_over_fair = None
         fut_oi = 0
         fut_price = 0.0
         try:
-            r_fut = self.session.get(f"{self.BASE_URL}/api/liveEquity-derivatives?index=nse50_fut", headers=self.HEADERS, timeout=2.5)
+            r_fut = self._nse_get(f"{self.BASE_URL}/api/liveEquity-derivatives?index=nse50_fut")
             if r_fut.status_code == 200:
                 fut_list = r_fut.json().get("data", [])
                 if fut_list:
@@ -724,6 +784,10 @@ class NSEBroadMarketFeed:
             },
             "derivatives": {
                 "index_options_pcr": pcr_val,
+                "pcr_source": pcr_source,
+                "pcr_expiry": chain_pcr["expiry"] if chain_pcr else None,
+                "ce_oi_change": chain_pcr["ce_oi_change"] if chain_pcr else None,
+                "pe_oi_change": chain_pcr["pe_oi_change"] if chain_pcr else None,
                 "pcr_regime": pcr_regime,
                 "pcr_label": pcr_label,
                 "index_options_oi": index_opt_oi,

@@ -370,8 +370,8 @@ class MarketRegimeEngine:
             sensex_spot_raw = sensex_breadth.get("spot_price")
         sensex_spot = float(sensex_spot_raw) if (sensex_spot_raw is not None and float(sensex_spot_raw) > 0) else None
 
-        nifty_chg = float(broad_market.get("nifty_change_pct")) if (broad_market and broad_market.get("nifty_change_pct") is not None) else (float(nifty_breadth.get("change_pct", 0.0)) if nifty_breadth else 0.0)
-        sensex_chg = float(broad_market.get("sensex_change_pct")) if (broad_market and broad_market.get("sensex_change_pct") is not None) else (float(sensex_breadth.get("change_pct", 0.0)) if sensex_breadth else 0.0)
+        nifty_chg = float(broad_market.get("nifty_change_pct")) if (broad_market and broad_market.get("nifty_change_pct") is not None) else (float(nifty_breadth.get("change_pct") or 0.0) if nifty_breadth else 0.0)
+        sensex_chg = float(broad_market.get("sensex_change_pct")) if (broad_market and broad_market.get("sensex_change_pct") is not None) else (float(sensex_breadth.get("change_pct") or 0.0) if sensex_breadth else 0.0)
 
         # Inspect tick age and data status
         tick_age: Optional[float] = None
@@ -719,6 +719,10 @@ class MarketRegimeEngine:
             elif prem_pct <= -0.05:
                 raw_score -= 5.0
 
+        # Pillar 4: Nifty price structure, breadth momentum, sector rotation, option-chain OI change (max +/-35)
+        extras = (broad_market or {}).get("trend_extras") or {}
+        raw_score += float(extras.get("total_points") or 0)
+
         score = max(-100, min(100, round(raw_score)))
 
         # -------------------------------------------------------------
@@ -917,6 +921,7 @@ class MarketRegimeEngine:
                 "nifty_heavyweights_above_vwap": f"{nifty_hw_above}/5",
                 "vix_value": vix_val,
                 "options_pcr": pcr_val,
+                "trend_extras": extras,
             },
             "regime_step": regime_step,
             "should_alert": regime_step["should_alert"],

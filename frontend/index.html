@@ -131,9 +131,8 @@
         <h2 class="text-xl md:text-2xl font-black text-rose-400 tracking-tight flex items-center gap-2" id="trend-headline">
           DOWNTREND (BEAR DISTRIBUTION)
         </h2>
-        <p class="text-xs text-slate-300 mt-1 max-w-5xl leading-relaxed" id="trend-description">
-          Broad market distribution confirmed. Declines lead advances exchange-wide. Defend capital and avoid fresh cash equity long breakouts.
-        </p>
+        <p class="text-xs text-slate-300 mt-1 max-w-5xl leading-relaxed" id="trend-description">Connecting…</p>
+        <p class="text-[11px] text-slate-400 mt-1 max-w-5xl leading-relaxed mono" id="trend-extras"></p>
       </div>
 
       <!-- Sectoral Leadership Ribbon -->
@@ -631,6 +630,17 @@
       if (trend.label) {
         document.getElementById('trend-headline').textContent = trend.label;
         document.getElementById('trend-description').textContent = trend.description;
+        const ex = (regime.metrics || {}).trend_extras || {};
+        const exEl = document.getElementById('trend-extras');
+        if (exEl) {
+          const sg = v => (v > 0 ? '+' : '') + (v || 0);
+          const parts = [];
+          if (ex.price) parts.push(`Nifty price ${sg(ex.price.points)} (${(ex.price.notes || []).join(', ') || 'n/a'})`);
+          if (ex.breadth_momentum) parts.push(`Breadth momentum ${sg(ex.breadth_momentum.points)}` + (ex.breadth_momentum.change_pct == null ? ' (needs 30 min of data)' : ` (${sg(ex.breadth_momentum.change_pct)}% of stocks in 30 min)`));
+          if (ex.sectors && ex.sectors.of) parts.push(`Sectors ${sg(ex.sectors.points)} (${ex.sectors.green}/${ex.sectors.of} green)`);
+          if (ex.oi_change && ex.oi_change.ce_oi_change != null) parts.push(`Option OI ${sg(ex.oi_change.points)} (puts +${Number(ex.oi_change.pe_oi_change).toLocaleString('en-IN')}, calls +${Number(ex.oi_change.ce_oi_change).toLocaleString('en-IN')})`);
+          exEl.textContent = parts.length ? 'Score parts: ' + parts.join(' · ') : '';
+        }
 
         const scoreElem = document.getElementById('trend-score-badge');
         if (scoreElem && trend.score_label) {
@@ -767,11 +777,11 @@
       const uniEl = document.getElementById('broad-universe');
       if (uniEl) uniEl.textContent = bm.universe_name || 'All NSE Listed Equities';
 
-      document.getElementById('broad-adv-pct').textContent = `${((adv / totalStocks) * 100).toFixed(1)}% of Market`;
-      document.getElementById('broad-dec-pct').textContent = `${((dec / totalStocks) * 100).toFixed(1)}% of Market`;
+      document.getElementById('broad-adv-pct').textContent = totalStocks ? `${((adv / totalStocks) * 100).toFixed(1)}% of Market` : '–';
+      document.getElementById('broad-dec-pct').textContent = totalStocks ? `${((dec / totalStocks) * 100).toFixed(1)}% of Market` : '–';
 
-      const nWabi = (data.nifty && data.nifty.wabi_score !== undefined) ? data.nifty.wabi_score : 0.0;
-      document.getElementById('trend-quick-summary').textContent = `2,266 NSE Stocks (ADR ${adr} : 1) • Nifty WABI ${nWabi >= 0 ? '+' : ''}${nWabi.toFixed(2)}`;
+      const nWabi = (data.nifty && data.nifty.wabi_score != null) ? data.nifty.wabi_score : null;
+      document.getElementById('trend-quick-summary').textContent = `${fmtN(totalStocks)} NSE Stocks (ADR ${adr == null ? '–' : adr} : 1) • Nifty WABI ${nWabi == null ? '–' : (nWabi >= 0 ? '+' : '') + nWabi.toFixed(2)}`;
 
       if (bm.total_market_turnover_crores) {
         document.getElementById('total-turnover').textContent = `₹${bm.total_market_turnover_crores.toLocaleString('en-IN')} Cr`;
@@ -836,6 +846,7 @@
         if (pi) pi.textContent = 'NSE did not publish the index options PCR in this update. It is left out of the trend score.';
       } else {
         const pcr = Number(derivInfo.index_options_pcr);
+        const pcrTitle = document.getElementById('pcr-interpretation');
         const pcrValElem = document.getElementById('pcr-value');
         if (pcrValElem) pcrValElem.textContent = pcr.toFixed(2);
 
@@ -906,14 +917,14 @@
       // 3. NIFTY 50 & SENSEX 30
       // -----------------------------------------------------------------
       const nifty = data.nifty || {};
-      const wabi = nifty.wabi_score !== undefined ? nifty.wabi_score : 0.0;
+      const wabi = nifty.wabi_score != null ? nifty.wabi_score : 0.0;
       const wabiEl = document.getElementById('nifty-wabi-val');
       if (wabiEl) {
         wabiEl.textContent = (wabi >= 0 ? '+' : '') + wabi.toFixed(2);
         wabiEl.className = `text-2xl font-black mono ${wabi >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
       }
 
-      const nBrdPct = nifty.stocks_above_vwap_pct !== undefined ? nifty.stocks_above_vwap_pct : 0.0;
+      const nBrdPct = nifty.stocks_above_vwap_pct != null ? nifty.stocks_above_vwap_pct : 0.0;
       const nBrdEl = document.getElementById('nifty-breadth-pct');
       if (nBrdEl) {
         nBrdEl.textContent = nBrdPct.toFixed(1) + '%';
