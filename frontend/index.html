@@ -50,7 +50,7 @@
             LIVE MONITORING
           </span>
         </div>
-        <p class="text-xs text-slate-400 mt-0.5">Macro Direction • Intraday Equity & Option Directives • 2,266 NSE Equities Breadth • 3:10 PM BTST Radar</p>
+        <p class="text-xs text-slate-400 mt-0.5">Macro Direction • Intraday Equity & Option Directives • ~2,900 NSE Equities Breadth • 3:10 PM BTST Radar</p>
       </div>
     </div>
 
@@ -103,7 +103,7 @@
           <span class="text-xs text-slate-400 font-mono" id="trend-time">--:-- IST</span>
         </div>
         <div class="text-xs text-slate-400 font-mono">
-          Macro Drivers: <span id="trend-quick-summary" class="text-white font-bold">Connecting Live 2,266 NSE Equities...</span>
+          Macro Drivers: <span id="trend-quick-summary" class="text-white font-bold">Connecting to live NSE breadth...</span>
         </div>
       </div>
 
@@ -209,7 +209,7 @@
               BEARISH PRESSURE
             </span>
           </div>
-          <p class="text-xs text-slate-400 mt-0.5">Total market participation across all 2,266 actively traded equities on National Stock Exchange of India</p>
+          <p class="text-xs text-slate-400 mt-0.5">Advances vs declines across all ~2,900 main-board NSE equities (NSE live analysis, ETFs excluded)</p>
         </div>
         <div class="text-left md:text-right mono text-xs">
           <div class="text-slate-400">Total Exchange Turnover: <b id="total-turnover" class="text-white">₹1,10,780 Cr</b></div>
@@ -221,13 +221,13 @@
       <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-6">
         <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800/80">
           <div class="text-xs text-slate-400">Total Stocks Evaluated</div>
-          <div id="broad-total-count" class="text-2xl font-black mono text-white mt-1">2,266</div>
-          <div class="text-[10px] text-slate-500 mt-0.5">All NSE Listed Equities</div>
+          <div id="broad-total-count" class="text-2xl font-black mono text-white mt-1">–</div>
+          <div id="broad-universe" class="text-[10px] text-slate-500 mt-0.5">All NSE Listed Equities</div>
         </div>
 
         <div class="bg-emerald-950/40 p-4 rounded-xl border border-emerald-500/20">
           <div class="text-xs text-emerald-300 font-semibold">Total Advances (Green)</div>
-          <div id="broad-advances" class="text-2xl font-black mono text-emerald-400 mt-1">674</div>
+          <div id="broad-advances" class="text-2xl font-black mono text-emerald-400 mt-1">–</div>
           <div class="text-[10px] text-emerald-500/80 mt-0.5" id="broad-adv-pct">29.7% of Market</div>
         </div>
 
@@ -751,17 +751,21 @@
       const bm = (data.broad_market && data.broad_market.broad_market) ? data.broad_market.broad_market : {};
       const segs = (data.broad_market && data.broad_market.segments) ? data.broad_market.segments : {};
 
-      const totalStocks = bm.total_stocks_evaluated || 2266;
-      const adv = bm.advances || 674;
-      const dec = bm.declines || 1343;
-      const unc = bm.unchanged || 249;
-      const adr = bm.advance_decline_ratio || 0.50;
+      // No made-up numbers: show "–" when NSE did not return a value
+      const fmtN = v => (v === null || v === undefined) ? '–' : Number(v).toLocaleString('en-IN');
+      const totalStocks = bm.total_stocks_evaluated;
+      const adv = bm.advances;
+      const dec = bm.declines;
+      const unc = bm.unchanged;
+      const adr = bm.advance_decline_ratio;
 
-      document.getElementById('broad-total-count').textContent = totalStocks.toLocaleString('en-IN');
-      document.getElementById('broad-advances').textContent = adv.toLocaleString('en-IN');
-      document.getElementById('broad-declines').textContent = dec.toLocaleString('en-IN');
-      document.getElementById('broad-unchanged').textContent = unc.toLocaleString('en-IN');
-      document.getElementById('broad-adr').textContent = `${adr} : 1`;
+      document.getElementById('broad-total-count').textContent = fmtN(totalStocks);
+      document.getElementById('broad-advances').textContent = fmtN(adv);
+      document.getElementById('broad-declines').textContent = fmtN(dec);
+      document.getElementById('broad-unchanged').textContent = fmtN(unc);
+      document.getElementById('broad-adr').textContent = adr == null ? '–' : `${adr} : 1`;
+      const uniEl = document.getElementById('broad-universe');
+      if (uniEl) uniEl.textContent = bm.universe_name || 'All NSE Listed Equities';
 
       document.getElementById('broad-adv-pct').textContent = `${((adv / totalStocks) * 100).toFixed(1)}% of Market`;
       document.getElementById('broad-dec-pct').textContent = `${((dec / totalStocks) * 100).toFixed(1)}% of Market`;
@@ -825,7 +829,12 @@
         }
       }
 
-      if (derivInfo.index_options_pcr !== undefined) {
+      if (derivInfo.index_options_pcr === null || derivInfo.index_options_pcr === undefined) {
+        const pv = document.getElementById('pcr-value'), pp = document.getElementById('pcr-regime-pill'), pi = document.getElementById('pcr-interpretation');
+        if (pv) { pv.textContent = 'N/A'; pv.className = 'text-3xl font-black mono text-slate-500'; }
+        if (pp) { pp.textContent = 'Not available'; pp.className = 'text-[10px] px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 font-mono font-bold'; }
+        if (pi) pi.textContent = 'NSE did not publish the index options PCR in this update. It is left out of the trend score.';
+      } else {
         const pcr = Number(derivInfo.index_options_pcr);
         const pcrValElem = document.getElementById('pcr-value');
         if (pcrValElem) pcrValElem.textContent = pcr.toFixed(2);
@@ -864,7 +873,7 @@
         }
       }
 
-      if (derivInfo.nifty_futures_basis !== undefined) {
+      if (derivInfo.nifty_futures_basis !== undefined && derivInfo.nifty_futures_basis !== null) {
         const basis = Number(derivInfo.nifty_futures_basis);
         const basisValElem = document.getElementById('futures-basis-value');
         if (basisValElem) {
@@ -883,6 +892,13 @@
         }
         if (data.broad_market && data.broad_market.nifty_spot && document.getElementById('fut-spot-ref')) {
           document.getElementById('fut-spot-ref').textContent = Number(data.broad_market.nifty_spot).toLocaleString('en-IN');
+        }
+        const prem = derivInfo.nifty_futures_premium_over_fair;
+        const bd = document.getElementById('futures-basis-desc');
+        if (bd && prem !== null && prem !== undefined) {
+          const p = Number(prem);
+          bd.innerHTML = `Above normal interest carry: <b class="${p >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${p >= 0 ? '+' : ''}${p.toFixed(1)} pts</b> — ` +
+            (p >= 0 ? 'traders are paying extra for longs (bullish).' : 'futures cheaper than fair value (bearish / long unwinding).');
         }
       }
 

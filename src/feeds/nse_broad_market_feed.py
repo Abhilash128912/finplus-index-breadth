@@ -5,7 +5,7 @@ Module: finplus_index_breadth.feeds.nse_broad_market_feed
 Author: FinPlus+ Enterprise Infrastructure
 Standard: ISO-8601, Zero Fabricated Data
 
-Fetches official exchange-wide breadth across ALL actively traded NSE equities (~2,266+ stocks):
+Fetches official exchange-wide breadth across ALL actively traded NSE equities (~2,900 main-board stocks):
 - Complete exchange Advances, Declines, Unchanged (Full Market Depth)
 - NIFTY 500 Institutional Breadth (96% of India's Market Capitalization)
 - Midcap 150 & Smallcap 250 breadth
@@ -98,6 +98,9 @@ def is_regular_nse_market_open(now_dt: Optional[datetime.datetime] = None) -> bo
     h = now.hour
     m = now.minute
     return (h == 9 and m >= 15) or (10 <= h < 15) or (h == 15 and m <= 30)
+
+
+CARRY_RATE = 0.065  # annual cost of carry used to judge the Nifty futures premium
 
 
 class NSEBroadMarketFeed:
@@ -327,6 +330,43 @@ class NSEBroadMarketFeed:
         except Exception as exc:
             logger.warning("Failed to prime NSE session: %s", exc)
 
+    # Exchange-wide breadth: NSE "Live Analysis - Advances/Declines" lists every traded security.
+    # Main-board equities only (series EQ, BE, BZ), ETFs excluded. Refreshed at most every 60 s.
+    LIVE_ANALYSIS = (("/api/live-analysis-advance", "advance"),
+                     ("/api/live-analysis-decline", "decline"),
+                     ("/api/live-analysis-unchanged", "Unchange"))
+    EQUITY_SERIES = ("EQ", "BE", "BZ")
+    BREADTH_CACHE_SECONDS = 60.0
+
+    @staticmethod
+    def _is_etf(symbol: str) -> bool:
+        s = str(symbol or "").upper()
+        return "ETF" in s or s.endswith("BEES")
+
+    def _fetch_exchange_breadth(self) -> Optional[Dict[str, Any]]:
+        now = time.time()
+        cached = getattr(self, "_exchange_breadth", None)
+        if cached and now - cached["fetched_at"] < self.BREADTH_CACHE_SECONDS:
+            return cached
+        counts: Dict[str, int] = {}
+        try:
+            for path, key in self.LIVE_ANALYSIS:
+                r = self.session.get(f"{self.BASE_URL}{path}", headers=self.HEADERS, timeout=8)
+                if r.status_code != 200:
+                    raise RuntimeError(f"{path} HTTP {r.status_code}")
+                rows = (r.json().get(key) or {}).get("data") or []
+                counts[key] = sum(1 for x in rows
+                                  if x.get("series") in self.EQUITY_SERIES and not self._is_etf(x.get("symbol")))
+        except Exception as exc:
+            logger.warning("NSE live-analysis breadth failed: %s", exc)
+            self.last_errors["nse_breadth"] = f"live-analysis: {exc}"
+            return cached if cached and now - cached["fetched_at"] < 300 else None
+        if counts.get("advance", 0) + counts.get("decline", 0) == 0:
+            return cached if cached and now - cached["fetched_at"] < 300 else None
+        self._exchange_breadth = {"advances": counts["advance"], "declines": counts["decline"],
+                                  "unchanged": counts.get("Unchange", 0), "fetched_at": now}
+        return self._exchange_breadth
+
     def fetch_broad_market_breadth(self) -> Dict[str, Any]:
         """
         Fetches official broad market breadth across ALL active equities on the NSE exchange.
@@ -350,7 +390,7 @@ class NSEBroadMarketFeed:
         turnover_data = {}
         market_state = {}
 
-        # 1. Fetch Full Exchange Equities (~2,266+ stocks)
+        # 1. Fetch Full Exchange Equities (~2,900 main-board stocks)
         try:
             r_all = self.session.get(all_stocks_url, headers=self.HEADERS, timeout=2.5)
             if r_all.status_code == 200:
@@ -405,7 +445,8 @@ class NSEBroadMarketFeed:
             logger.warning("Failed to fetch NSE snapshot-derivatives: %s", exc)
 
         # 6. Fetch Nifty Near-Month Futures (Basis & Discount/Premium)
-        fut_basis = 0.0
+        fut_basis = None
+        fut_premium_over_fair = None
         fut_oi = 0
         fut_price = 0.0
         try:
@@ -419,6 +460,13 @@ class NSEBroadMarketFeed:
                     fut_oi = int(primary_fut.get("openInterest", 0))
                     if fut_price > 0 and spot_val > 0:
                         fut_basis = round(fut_price - spot_val, 2)
+                        try:
+                            exp = datetime.datetime.strptime(str(primary_fut.get("expiryDate")), "%d-%b-%Y").date()
+                            days = max(0, (exp - datetime.date.today()).days)
+                            fair_carry = spot_val * CARRY_RATE * days / 365.0
+                            fut_premium_over_fair = round(fut_basis - fair_carry, 2)
+                        except (TypeError, ValueError):
+                            fut_premium_over_fair = None
         except Exception as exc:
             logger.warning("Failed to fetch NSE Nifty futures: %s", exc)
 
@@ -446,19 +494,22 @@ class NSEBroadMarketFeed:
         small_dec = int(nifty_small.get("declines") or 0)
         small_unc = int(nifty_small.get("unchanged") or 0)
 
-        # Nifty 500 already contains the Midcap 150 and Smallcap 250 stocks: do not add them again
-        live_broad_adv = n500_adv
-        live_broad_dec = n500_dec
-        live_broad_unc = n500_unc
-
-        if is_market_live and (live_broad_adv + live_broad_dec) > 0:
-            full_adv = live_broad_adv
-            full_dec = live_broad_dec
-            full_unc = live_broad_unc
-        else:
-            full_adv = int(raw_all_stocks["advances"]) if raw_all_stocks.get("advances") is not None else None
+        # Exchange-wide (~2,900 main-board equities) from NSE live analysis; pre-open list before 09:15
+        exch = self._fetch_exchange_breadth()
+        universe_name = "All NSE main-board equities (EQ/BE/BZ, ETFs excluded)"
+        if exch:
+            full_adv, full_dec, full_unc = exch["advances"], exch["declines"], exch["unchanged"]
+        elif raw_all_stocks.get("advances") is not None and not is_market_live:
+            full_adv = int(raw_all_stocks["advances"])
             full_dec = int(raw_all_stocks["declines"]) if raw_all_stocks.get("declines") is not None else None
             full_unc = int(raw_all_stocks["unchanged"]) if raw_all_stocks.get("unchanged") is not None else None
+            universe_name = "All NSE equities (pre-open session)"
+        elif (n500_adv + n500_dec) > 0:
+            # Exchange list unavailable: use NSE's own Nifty 500 counts (real data, smaller universe, labelled)
+            full_adv, full_dec, full_unc = n500_adv, n500_dec, n500_unc
+            universe_name = "NIFTY 500 only (NSE full list unavailable right now)"
+        else:
+            full_adv = full_dec = full_unc = None
 
         if full_adv is not None and full_dec is not None:
             full_total = full_adv + full_dec + (full_unc or 0)
@@ -679,11 +730,12 @@ class NSEBroadMarketFeed:
                 "stock_options_oi": stock_opt_oi,
                 "nifty_futures_price": fut_price,
                 "nifty_futures_basis": fut_basis,
+                "nifty_futures_premium_over_fair": fut_premium_over_fair,  # basis minus interest carry to expiry
                 "futures_basis_type": "PREMIUM" if (fut_basis is not None and fut_basis >= 0) else "DISCOUNT",
                 "nifty_futures_oi": fut_oi,
             },
             "broad_market": {
-                "universe_name": "Full NSE Exchange (All Active Listed Equities)",
+                "universe_name": universe_name,
                 "total_stocks_evaluated": full_total,
                 "advances": full_adv,
                 "declines": full_dec,

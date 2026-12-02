@@ -350,7 +350,7 @@ class MarketRegimeEngine:
         now_dt: Optional[datetime.datetime] = None,
     ) -> Dict[str, Any]:
         """
-        Synthesizes exchange-wide (2,266 stocks) breadth and benchmark constituent data
+        Synthesizes exchange-wide (~2,900 main-board stocks) breadth and benchmark constituent data
         to produce actionable intraday directives for equities and options trading.
         Strictly enforces:
         If nifty_spot, sensex_spot or breadth data is None or older than 15s:
@@ -410,7 +410,7 @@ class MarketRegimeEngine:
             is_stale = (tick_age is not None and tick_age > 15.0) or (raw_data_status == "STALE")
             is_market_closed = False
 
-        # Nifty spot + 2,266+ NSE breadth + VWAP are the mandatory market inputs.
+        # Nifty spot + ~2,900-stock NSE breadth + VWAP are the mandatory market inputs.
         # Sensex spot is auxiliary: missing Sensex spot flags status PARTIAL, never fatal UNKNOWN.
         is_missing = (
             nifty_spot is None or
@@ -639,6 +639,7 @@ class MarketRegimeEngine:
         vix_chg_pct = float(vix_info["change_pct"]) if vix_info.get("change_pct") is not None else 0.0
         pcr_val = float(deriv_info["index_options_pcr"]) if deriv_info.get("index_options_pcr") is not None else None
         fut_basis = float(deriv_info["nifty_futures_basis"]) if deriv_info.get("nifty_futures_basis") is not None else None
+        fut_prem = float(deriv_info["nifty_futures_premium_over_fair"]) if deriv_info.get("nifty_futures_premium_over_fair") is not None else None
 
         # If VIX or Sensex spot is unavailable, flag data_status as PARTIAL without forcing regime to UNKNOWN
         if (vix_val is None or sensex_spot is None) and resolved_status == "OK":
@@ -710,10 +711,12 @@ class MarketRegimeEngine:
                 elif vix_chg_pct <= 0:
                     raw_score -= 5.0
 
-        if fut_basis is not None:
-            if fut_basis >= 10.0:
+        # Futures: judge the premium ABOVE normal interest carry (raw basis is always positive early in the month)
+        if fut_prem is not None and nifty_spot:
+            prem_pct = 100.0 * fut_prem / nifty_spot
+            if prem_pct >= 0.05:
                 raw_score += 5.0
-            elif fut_basis <= -15.0:
+            elif prem_pct <= -0.05:
                 raw_score -= 5.0
 
         score = max(-100, min(100, round(raw_score)))
@@ -723,7 +726,8 @@ class MarketRegimeEngine:
         # -------------------------------------------------------------
         is_divergence = False
         sensex_wabi_bullish = (sensex_wabi >= 0.25) if has_sensex_breadth else False
-        if (nifty_wabi >= 0.25 or sensex_wabi_bullish) and (bm_adr < 0.85 or bm_dec > bm_adv + 300):
+        # Divergence: bluechips up while the wider market falls (relative test: works for any universe size)
+        if (nifty_wabi >= 0.25 or sensex_wabi_bullish) and (bm_adr < 0.85 or bm_dec > bm_adv * 1.25):
             is_divergence = True
 
         # Process through state manager (Hysteresis, Confirmation, Cooldown, Market Hours)
