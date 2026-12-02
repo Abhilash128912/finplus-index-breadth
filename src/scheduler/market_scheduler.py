@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import os
 import threading
+import time
 from typing import Any, Callable, Dict, List, Optional
 
 from finplus_core.utils.logger import get_finplus_logger
@@ -59,6 +61,8 @@ class MarketScheduler:
         self._task: Optional[asyncio.Task] = None
         self._refresh_lock = threading.Lock()
         self._last_pulse_slot: Optional[str] = None
+        self._started_at = time.time()
+        self._last_flip_sent = 0.0
         self._last_btst_slot: Optional[str] = None
         self._last_regime_label: Optional[str] = None
         self._history_snapshots: List[Dict[str, Any]] = []
@@ -226,7 +230,21 @@ class MarketScheduler:
                 )
 
                 # 0. Check for Real-time Market Regime Transition Alert (Governed by MarketRegimeEngine & Live Market Hours)
-                if is_nse_market_open and self.latest_regime_result.get("should_alert"):
+                # Phone gets trade calls, not market chatter: regime flips and 30-min pulses go to the phone
+                # only when PHONE_MARKET_UPDATES=1, never in the first 3 min after a restart, never from the
+                # 500-stock fallback data, and at most one flip per 30 min.
+                _universe = str((snapshot or {}).get("universe_name") or self.latest_broad_market.get("universe_name") or "")
+                _flip_ok = (
+                    os.getenv("PHONE_MARKET_UPDATES", "0") == "1"
+                    and time.time() - self._started_at >= 180
+                    and "NIFTY 500 only" not in _universe
+                    and time.time() - self._last_flip_sent >= 1800
+                )
+                if is_nse_market_open and self.latest_regime_result.get("should_alert") and not _flip_ok:
+                    logger.info("Regime change %s -> %s shown on screen only (not sent to phone).",
+                                self._last_regime_label, self.latest_regime_result.get("trend", {}).get("label"))
+                    self._last_regime_label = self.latest_regime_result.get("trend", {}).get("label")
+                elif is_nse_market_open and self.latest_regime_result.get("should_alert"):
                     trans = self.latest_regime_result.get("transition", {})
                     prev_label = trans.get("from_label", self._last_regime_label or "CHOPPY / SIDEWAYS")
                     new_label = self.latest_regime_result.get("trend", {}).get("label")
@@ -243,6 +261,7 @@ class MarketScheduler:
                         snapshot,
                     )
                     self._last_regime_label = new_label
+                    self._last_flip_sent = time.time()
                 else:
                     supp = self.latest_regime_result.get("suppression_reason")
                     if supp:
@@ -253,7 +272,7 @@ class MarketScheduler:
 
                 # 1. Check for 30-minute Periodic Pulse (09:30 to 15:00 IST on trading days)
                 if is_weekday and (9 <= hour < 15 or (hour == 15 and minute == 0)) and (minute in (0, 30)):
-                    if self._last_pulse_slot != slot_key:
+                    if self._last_pulse_slot != slot_key and os.getenv("PHONE_MARKET_UPDATES", "0") == "1":
                         logger.info("Triggering 30-min Market Breadth Pulse for slot %s", slot_key)
                         self.dispatcher.send_periodic_breadth_pulse(snapshot)
                         self._last_pulse_slot = slot_key
