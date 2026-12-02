@@ -25,6 +25,10 @@ from finplus_index_breadth.feeds.indmoney_market_feed import INDMoneyMarketFeed
 from finplus_index_breadth.feeds.nse_broad_market_feed import NSEBroadMarketFeed
 from finplus_index_breadth.notifications.ntfy_dispatcher import NTFYDispatcher
 
+# Data older than this is "stale". A 5-second poll can take 15-20 s when NSE or the broker is slow,
+# so 15 s made the screen flip to UNKNOWN on every slow cycle.
+STALE_AFTER_SECONDS = 45.0
+
 logger = get_finplus_logger("MarketScheduler")
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
@@ -374,7 +378,7 @@ class MarketScheduler:
                 "value": broad_data if broad_data else None,
                 "source": "NSE",
                 "tick_age": breadth_age,
-                "data_status": "MARKET_CLOSED" if not is_market_open else ("OK" if (broad_data.get("advances") is not None and breadth_age <= 15.0) else "STALE"),
+                "data_status": "MARKET_CLOSED" if not is_market_open else ("OK" if (broad_data.get("advances") is not None and breadth_age <= STALE_AFTER_SECONDS) else "STALE"),
                 "last_success_ts": last_success_ts.get("nse_breadth"),
                 "last_error": last_errors.get("nse_breadth"),
                 "consecutive_failures": consecutive_failures.get("nse_breadth", 0),

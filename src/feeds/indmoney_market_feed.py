@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime
 import json
 from pathlib import Path
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
@@ -188,7 +189,20 @@ class INDMoneyMarketFeed:
                     time.sleep(0.15)
 
         try:
-            self.refresh_vwaps(sorted(set(v["scrip_code"] for m in (self.nifty_map, self.sensex_map) for v in m.values())))
+            # VWAP needs ~10 broker calls every 5 minutes: do it in the background, never inside the 5-second cycle
+            _scr = sorted(set(v["scrip_code"] for m in (self.nifty_map, self.sensex_map) for v in m.values()))
+            _now = time.time()
+            if not getattr(INDMoneyMarketFeed, "_vwap_running", False) \
+                    and _now - getattr(INDMoneyMarketFeed, "_vwap_try_ts", 0.0) >= 60.0 and (
+                    _now - INDMoneyMarketFeed._vwap_ts >= self.VWAP_REFRESH_SECONDS or not INDMoneyMarketFeed._vwap_cache):
+                INDMoneyMarketFeed._vwap_running = True
+                INDMoneyMarketFeed._vwap_try_ts = _now
+                def _bg(sc=_scr):
+                    try:
+                        self.refresh_vwaps(sc)
+                    finally:
+                        INDMoneyMarketFeed._vwap_running = False
+                threading.Thread(target=_bg, daemon=True).start()
         except Exception as e:
             logger.warning("VWAP refresh failed: %s", type(e).__name__)
 

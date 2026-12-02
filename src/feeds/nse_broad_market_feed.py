@@ -23,6 +23,10 @@ import requests
 
 from finplus_core.utils.logger import get_finplus_logger
 
+# Data older than this is "stale". A 5-second poll can take 15-20 s when NSE or the broker is slow,
+# so 15 s made the screen flip to UNKNOWN on every slow cycle.
+STALE_AFTER_SECONDS = 45.0
+
 logger = get_finplus_logger("NSEBroadMarketFeed")
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
@@ -795,7 +799,7 @@ class NSEBroadMarketFeed:
 
         if not is_market_open:
             data_status = "MARKET_CLOSED"
-        elif parsed_spot is None or primary_tick_age > 15.0 or not has_breadth_data:
+        elif parsed_spot is None or primary_tick_age > STALE_AFTER_SECONDS or not has_breadth_data:
             data_status = "STALE"
         elif sensex_spot is not None and sensex_tick_age <= 15.0:
             data_status = "OK"
@@ -807,7 +811,8 @@ class NSEBroadMarketFeed:
             "data_status": data_status,
             "tick_age": round(primary_tick_age, 1) if primary_tick_age < 900 else None,
             "last_errors": dict(self.last_errors),
-            "fetch_time": now_ts,
+            # When the data was in hand (end of collection), so a slow cycle is not mistaken for stale data
+            "fetch_time": time.time(),
             "market_status": market_state.get("marketStatus", "Open"),
             "trade_date": market_state.get("tradeDate", ""),
             "nifty_spot": parsed_spot,

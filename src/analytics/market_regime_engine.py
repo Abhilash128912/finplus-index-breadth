@@ -34,6 +34,10 @@ from typing import Any, Dict, Optional
 
 from finplus_core.utils.logger import get_finplus_logger
 
+# Data older than this is "stale". A 5-second poll can take 15-20 s when NSE or the broker is slow,
+# so 15 s made the screen flip to UNKNOWN on every slow cycle.
+STALE_AFTER_SECONDS = 45.0
+
 try:
     from config.regime_config import (
         STRONG_UPTREND_ENTER,
@@ -407,7 +411,7 @@ class MarketRegimeEngine:
             is_stale = False
             is_market_closed = True
         else:
-            is_stale = (tick_age is not None and tick_age > 15.0) or (raw_data_status == "STALE")
+            is_stale = (tick_age is not None and tick_age > STALE_AFTER_SECONDS) or (raw_data_status == "STALE")
             is_market_closed = False
 
         # Nifty spot + ~2,900-stock NSE breadth + VWAP are the mandatory market inputs.
@@ -526,13 +530,13 @@ class MarketRegimeEngine:
             score = 0
             trend_color = "gray"
             trend_description = (
-                f"Market tick or breadth data is {'stale (>15s)' if is_stale else 'incomplete/unavailable'} "
+                f"Market tick or breadth data is {'stale (no fresh data for 45 s)' if is_stale else 'incomplete/unavailable'} "
                 f"(Status: {resolved_status}, Tick Age: {tick_age}s). Preserving capital with strict UNKNOWN regime."
             )
             equity_action = "AVOID TRADING / NO RELIABLE DATA"
             equity_badge = "NO TRADE (UNKNOWN)"
             equity_color = "gray"
-            equity_guidance = "Live market tick or breadth data is unavailable or stale (>15s). Preserving capital."
+            equity_guidance = "Live market tick or breadth data is unavailable or stale (no fresh data for 45 s). Preserving capital."
 
             option_action = "DO NOT BUY OPTIONS (NO RELIABLE DATA)"
             option_badge = "NO TRADE (UNKNOWN)"

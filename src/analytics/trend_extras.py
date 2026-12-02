@@ -65,8 +65,11 @@ class NiftyStructure:
                     self._candles = [{"ts": float(c["ts"]), "o": float(c["o"]), "h": float(c["h"]),
                                       "l": float(c["l"]), "c": float(c["c"])} for c in rows]
                     self._ts = now
+            else:
+                logger.warning("Nifty 5m candles: broker returned HTTP %s", resp.status_code)
         except Exception as exc:
             logger.warning("Nifty 5m candles failed: %s", exc)
+        self._last_try = now
 
     @staticmethod
     def _ist(ts: float) -> datetime.datetime:
@@ -75,7 +78,8 @@ class NiftyStructure:
 
     def evaluate(self, spot: Optional[float], now: Optional[datetime.datetime] = None) -> Dict[str, Any]:
         # Candle download in the background; this cycle uses what is already loaded
-        if not getattr(self, "_busy", False) and (time.time() - self._ts >= self.REFRESH_SECONDS or not self._candles):
+        if not getattr(self, "_busy", False) and time.time() - getattr(self, "_last_try", 0.0) >= 30.0 \
+                and (time.time() - self._ts >= self.REFRESH_SECONDS or not self._candles):
             self._busy = True
 
             def run() -> None:
@@ -89,7 +93,7 @@ class NiftyStructure:
         now = now or datetime.datetime.now(IST)
         out: Dict[str, Any] = {"points": 0, "notes": []}
         if not spot or not self._candles:
-            out["notes"].append("Nifty candles unavailable")
+            out["notes"].append("Nifty candles loading" if not getattr(self, "_last_try", 0.0) else "Nifty candles unavailable")
             return out
         today = now.date()
         todays = [c for c in self._candles if self._ist(c["ts"]).date() == today]

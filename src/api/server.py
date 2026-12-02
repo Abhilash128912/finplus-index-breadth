@@ -44,7 +44,7 @@ from fastapi.staticfiles import StaticFiles
 from finplus_core.utils.logger import get_finplus_logger
 from finplus_index_breadth.analytics.index_btst_engine import IndexBTSTEngine
 from finplus_index_breadth.notifications.ntfy_dispatcher import NTFYDispatcher
-from finplus_index_breadth.scheduler.market_scheduler import MarketScheduler
+from finplus_index_breadth.scheduler.market_scheduler import MarketScheduler, STALE_AFTER_SECONDS
 
 logger = get_finplus_logger("APIServer")
 
@@ -196,7 +196,7 @@ async def get_breadth_data() -> Dict[str, Any]:
         bm["tick_age"] = real_age
         if not is_market_open:
             bm["data_status"] = "MARKET_CLOSED"
-        elif real_age > 15.0:
+        elif real_age > STALE_AFTER_SECONDS:
             bm["data_status"] = "STALE"
             # When stale, spot must be marked None and regime UNKNOWN
             bm["nifty_spot"] = None
@@ -205,7 +205,7 @@ async def get_breadth_data() -> Dict[str, Any]:
             regime["data_status"] = "STALE"
             if "trend" in regime:
                 regime["trend"]["code"] = "UNKNOWN"
-                regime["trend"]["label"] = "UNKNOWN (STALE DATA >15s)"
+                regime["trend"]["label"] = f"UNKNOWN (NO FRESH DATA FOR {int(real_age)}s)"
             nifty["status"] = "STALE"
             sensex["status"] = "STALE"
 
