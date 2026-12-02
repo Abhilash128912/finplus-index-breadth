@@ -358,6 +358,31 @@ class NSEBroadMarketFeed:
             cache[url] = (now, res)
         return res
 
+
+    # Slow downloads (full stock list ~1.4 MB, option chain ~0.3 MB) run in background threads so the
+    # 5-second breadth cycle never waits on them (a slow cycle would mark the whole app STALE).
+    def _in_background(self, name: str, fn, max_age: float) -> Any:
+        bg = self.__dict__.setdefault("_bg", {})
+        st = bg.setdefault(name, {"value": None, "at": 0.0, "running": False})
+        now = time.time()
+        if not st["running"] and now - st["at"] >= max_age:
+            st["running"] = True
+
+            def run() -> None:
+                try:
+                    val = fn()
+                    if val is not None:
+                        st["value"], st["at"] = val, time.time()
+                    else:
+                        st["at"] = time.time() - max_age + 15  # retry in 15 s
+                finally:
+                    st["running"] = False
+
+            threading.Thread(target=run, daemon=True).start()
+        if st["value"] is not None and now - st["at"] > 600:
+            return None  # never use data older than 10 minutes
+        return st["value"]
+
     def _fetch_nifty_chain_pcr(self) -> Optional[Dict[str, Any]]:
         """Nifty current-expiry option chain: OI put-call ratio and today's change in OI (cached 60 s)."""
         try:
@@ -499,7 +524,7 @@ class NSEBroadMarketFeed:
             logger.warning("Failed to fetch NSE snapshot-derivatives: %s", exc)
 
         # 5b. Nifty current-expiry option chain PCR (preferred over NSE's all-expiry snapshot figure)
-        chain_pcr = self._fetch_nifty_chain_pcr()
+        chain_pcr = self._in_background("chain", self._fetch_nifty_chain_pcr, 60)
         pcr_source = "NIFTY_CHAIN" if chain_pcr else ("NSE_SNAPSHOT_ALL_EXPIRIES" if pcr_val is not None else None)
         if chain_pcr:
             pcr_val = chain_pcr["pcr"]
@@ -555,7 +580,7 @@ class NSEBroadMarketFeed:
         small_unc = int(nifty_small.get("unchanged") or 0)
 
         # Exchange-wide (~2,900 main-board equities) from NSE live analysis; pre-open list before 09:15
-        exch = self._fetch_exchange_breadth()
+        exch = self._in_background("exchange", self._fetch_exchange_breadth, 45)
         universe_name = "All NSE main-board equities (EQ/BE/BZ, ETFs excluded)"
         if exch:
             full_adv, full_dec, full_unc = exch["advances"], exch["declines"], exch["unchanged"]

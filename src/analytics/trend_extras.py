@@ -74,7 +74,18 @@ class NiftyStructure:
         return datetime.datetime.fromtimestamp(t, IST)
 
     def evaluate(self, spot: Optional[float], now: Optional[datetime.datetime] = None) -> Dict[str, Any]:
-        self._refresh()
+        # Candle download in the background; this cycle uses what is already loaded
+        if not getattr(self, "_busy", False) and (time.time() - self._ts >= self.REFRESH_SECONDS or not self._candles):
+            self._busy = True
+
+            def run() -> None:
+                try:
+                    self._refresh()
+                finally:
+                    self._busy = False
+
+            import threading
+            threading.Thread(target=run, daemon=True).start()
         now = now or datetime.datetime.now(IST)
         out: Dict[str, Any] = {"points": 0, "notes": []}
         if not spot or not self._candles:
@@ -134,6 +145,10 @@ class BreadthMomentum:
         if adv is None or dec is None or not total:
             return
         now = now or time.time()
+        t = datetime.datetime.fromtimestamp(now, IST)
+        # Only trading-session samples (from 09:20, after the opening auction settles), never pre-open
+        if t.weekday() >= 5 or (t.hour, t.minute) < (9, 20) or (t.hour, t.minute) > (15, 30):
+            return
         if self._hist and now - self._hist[-1][0] < 55:
             return  # one sample a minute is enough
         if self._hist and datetime.datetime.fromtimestamp(self._hist[-1][0], IST).date() != datetime.datetime.fromtimestamp(now, IST).date():

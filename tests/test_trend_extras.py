@@ -8,7 +8,7 @@ IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 def test_breadth_momentum_scores_improvement():
     m = trend_extras.BreadthMomentum()
-    t0 = datetime.datetime(2026, 12, 2, 10, 0, tzinfo=IST).timestamp()
+    t0 = datetime.datetime(2026, 12, 2, 10, 0, tzinfo=IST).timestamp()  # a Wednesday, in session
     m.add(1000, 1800, 2900, now=t0)
     m.add(1300, 1500, 2900, now=t0 + 31 * 60)
     r = m.evaluate(now=t0 + 31 * 60)
