@@ -53,6 +53,9 @@ def relay_via_journal(title: str, message: str, ntfy_priority: int = 3) -> bool:
     key = _os.getenv("ADMIN_TOKEN", "").strip()
     if not key:
         return False
+    # Only the cloud copy messages the phone; the laptop copy stays quiet (no duplicate messages)
+    if not (_os.getenv("RENDER") or _os.getenv("RENDER_SERVICE_ID") or _os.getenv("PHONE_MESSAGES_FROM_LAPTOP") == "1"):
+        return False
     url = _os.getenv("JOURNAL_URL", "https://finplus-trading-journal.onrender.com").rstrip("/") + "/api/notify"
     prio = 0 if int(ntfy_priority or 3) >= 4 else -1
     try:
