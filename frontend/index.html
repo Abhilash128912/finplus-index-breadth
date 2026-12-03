@@ -56,6 +56,11 @@
 
     <!-- Right Controls: NTFY & Floater -->
     <div class="flex flex-wrap items-center gap-3">
+      <div id="index-live" class="flex items-center gap-3 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs mono" title="Live from the INDstocks broker feed, every 2 seconds">
+        <span><span class="text-slate-400">NIFTY</span> <b id="nifty-px" class="text-slate-100">--</b> <span id="nifty-chg" class="text-slate-400">--</span></span>
+        <span class="text-slate-600">|</span>
+        <span><span class="text-slate-400">SENSEX</span> <b id="sensex-px" class="text-slate-100">--</b> <span id="sensex-chg" class="text-slate-400">--</span></span>
+      </div>
       <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs mono">
         <span class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="ws-indicator"></span>
         <span id="ws-status" class="text-slate-300 font-semibold">GATEWAY: ONLINE (INDSTOCKS AUTHENTICATED)</span>
@@ -1210,12 +1215,24 @@
     async function openFloater() {
       if ('documentPictureInPicture' in window) {
         try {
-          pipWindow = await window.documentPictureInPicture.requestWindow({ width: 420, height: 180 });
+          pipWindow = await window.documentPictureInPicture.requestWindow({ width: 420, height: 235 });
           pipWindow.document.body.innerHTML = `
             <div style="background:#070b12; color:#e2e8f0; font-family:sans-serif; padding:10px; height:100%; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; user-select:none;">
               <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; padding-bottom:4px;">
                 <div style="font-weight:bold; font-size:11px; color:#10b981;">⨁ FinPlus+ HUD</div>
                 <div id="pip-time" style="font-size:10px; font-family:monospace; color:#64748b;">--:--:--</div>
+              </div>
+              <div style="display:flex; gap:6px; margin-top:4px;">
+                <div style="text-align:center; flex:1; background:#0f172a; padding:4px; border-radius:6px; border:1px solid #1e293b;">
+                  <div style="font-size:8px; color:#64748b;">NIFTY 50</div>
+                  <div id="nifty-px-pip" style="font-size:13px; font-weight:bold; font-family:monospace;">--</div>
+                  <div id="nifty-chg-pip" style="font-size:10px; font-weight:bold; font-family:monospace; color:#64748b;">--</div>
+                </div>
+                <div style="text-align:center; flex:1; background:#0f172a; padding:4px; border-radius:6px; border:1px solid #1e293b;">
+                  <div style="font-size:8px; color:#64748b;">SENSEX</div>
+                  <div id="sensex-px-pip" style="font-size:13px; font-weight:bold; font-family:monospace;">--</div>
+                  <div id="sensex-chg-pip" style="font-size:10px; font-weight:bold; font-family:monospace; color:#64748b;">--</div>
+                </div>
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; margin:4px 0; gap:6px;">
                 <div style="text-align:center; flex:1; background:#0f172a; padding:4px; border-radius:6px; border:1px solid #1e293b;">
@@ -1237,10 +1254,10 @@
             </div>
           `;
         } catch (e) {
-          window.open('/static/floater.html', 'FinPlusFloater', 'width=420,height=180,alwaysOnTop=yes,resizable=yes');
+          window.open('/static/floater.html', 'FinPlusFloater', 'width=420,height=235,alwaysOnTop=yes,resizable=yes');
         }
       } else {
-        window.open('/static/floater.html', 'FinPlusFloater', 'width=420,height=180,alwaysOnTop=yes,resizable=yes');
+        window.open('/static/floater.html', 'FinPlusFloater', 'width=420,height=235,alwaysOnTop=yes,resizable=yes');
       }
     }
 
@@ -1286,6 +1303,41 @@
       .finally(() => {
         initWebSocket();
       });
-  </script>
+  
+  // Live Nifty & Sensex (broker feed, every 2 s)
+  function paintIndex(key, q) {
+    const px = document.getElementById(key + '-px'), ch = document.getElementById(key + '-chg');
+    if (!px || !ch) return;
+    if (!q || q.price == null) { px.textContent = '--'; ch.textContent = 'no data'; ch.className = 'text-slate-500'; return; }
+    px.textContent = q.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const c = q.change, p = q.change_pct;
+    const up = (c ?? p ?? 0) >= 0;
+    ch.textContent = (c != null ? (up ? '+' : '') + c.toFixed(2) : '') + (p != null ? ' (' + (up ? '+' : '') + p.toFixed(2) + '%)' : '');
+    ch.className = up ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold';
+  }
+  async function pollIndexLive() {
+    try {
+      const r = await fetch('/api/index-live?_t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      const d = await r.json();
+      paintIndex('nifty', d.nifty); paintIndex('sensex', d.sensex);
+      paintPip('nifty', d.nifty); paintPip('sensex', d.sensex);
+    } catch (e) { /* keep last values */ }
+  }
+  function paintPip(key, q) {
+    try {
+      if (!pipWindow || pipWindow.closed) return;
+      const px = pipWindow.document.getElementById(key + '-px-pip'), ch = pipWindow.document.getElementById(key + '-chg-pip');
+      if (!px || !ch) return;
+      if (!q || q.price == null) { px.textContent = '--'; ch.textContent = 'no data'; ch.style.color = '#64748b'; return; }
+      const c = q.change, p = q.change_pct, up = (c ?? p ?? 0) >= 0;
+      px.textContent = q.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      px.style.color = up ? '#a7f3d0' : '#fecdd3';
+      ch.textContent = (c != null ? (up ? '+' : '') + c.toFixed(2) : '') + (p != null ? ' (' + (up ? '+' : '') + p.toFixed(2) + '%)' : '');
+      ch.style.color = up ? '#10b981' : '#f43f5e';
+    } catch (e) {}
+  }
+  pollIndexLive();
+  setInterval(pollIndexLive, 2000);
+</script>
 </body>
 </html>

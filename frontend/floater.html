@@ -42,6 +42,8 @@
     }
     .card-label { font-size: 8px; color: #64748b; font-weight: bold; text-transform: uppercase; }
     .card-val { font-size: 11px; font-weight: 800; font-family: monospace; margin-top: 2px; }
+    .idx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .card-chg { font-size: 10px; font-family: monospace; font-weight: bold; margin-top: 1px; }
     .footer-pill {
       background: #4c0519;
       color: #fecdd3;
@@ -62,6 +64,11 @@
       <div id="clock" style="color:#94a3b8; font-family: monospace;">--:--:--</div>
     </div>
     
+    <div class="idx-row">
+      <div class="card-item"><div class="card-label">NIFTY 50</div><div id="nifty-px" class="card-val">--</div><div id="nifty-chg" class="card-chg">--</div></div>
+      <div class="card-item"><div class="card-label">SENSEX</div><div id="sensex-px" class="card-val">--</div><div id="sensex-chg" class="card-chg">--</div></div>
+    </div>
+
     <div class="grid-3">
       <div class="card-item">
         <div class="card-label">TREND</div>
@@ -134,6 +141,25 @@
     }
     update();
     setInterval(update, 3000);
+
+    function paintIndex(key, q) {
+      const px = document.getElementById(key + '-px'), ch = document.getElementById(key + '-chg');
+      if (!q || q.price == null) { px.textContent = '--'; ch.textContent = 'no data'; ch.style.color = '#64748b'; return; }
+      px.textContent = q.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const c = q.change, p = q.change_pct, up = (c ?? p ?? 0) >= 0;
+      ch.textContent = (c != null ? (up ? '+' : '') + c.toFixed(2) : '') + (p != null ? ' (' + (up ? '+' : '') + p.toFixed(2) + '%)' : '');
+      ch.style.color = up ? '#10b981' : '#f43f5e';
+      px.style.color = up ? '#a7f3d0' : '#fecdd3';
+    }
+    async function pollIndexLive() {
+      try {
+        const r = await fetch('/api/index-live?_t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+        const d = await r.json();
+        paintIndex('nifty', d.nifty); paintIndex('sensex', d.sensex);
+      } catch (e) { /* keep last values */ }
+    }
+    pollIndexLive();
+    setInterval(pollIndexLive, 2000);
   </script>
 </body>
 </html>

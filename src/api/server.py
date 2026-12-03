@@ -224,6 +224,41 @@ async def get_breadth_data() -> Dict[str, Any]:
     }
 
 
+_INDEX_LIVE: Dict[str, Any] = {"at": 0.0, "data": None}
+
+
+@app.get("/api/index-live")
+def get_index_live() -> Dict[str, Any]:
+    """Live Nifty 50 and Sensex from the INDstocks broker feed, cached 2 s (pages poll this every 2-3 s)."""
+    import time as _t
+    from src.feeds.nse_broad_market_feed import is_regular_nse_market_open
+    now = _t.time()
+    if _INDEX_LIVE["data"] and now - _INDEX_LIVE["at"] < 2.0:
+        return _INDEX_LIVE["data"]
+    out: Dict[str, Any] = {"market_open": is_regular_nse_market_open(),
+                           "time": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).strftime("%H:%M:%S")}
+    feed = getattr(scheduler, "broad_feed", None)
+    for key, code in (("nifty", "NIDX_40000001"), ("sensex", "BIDX_40000006")):
+        item: Dict[str, Any] = {"price": None, "change": None, "change_pct": None, "status": "UNAVAILABLE"}
+        try:
+            q = feed._fetch_indstocks_quote(code) if feed else None
+            raw = (getattr(q, "raw_dict", None) or (q.get("raw_dict") if hasattr(q, "get") else None) or {}) if q else {}
+            price = float(raw.get("live_price") or 0) or None
+            if price:
+                prev = float(raw.get("prev_close") or raw.get("close_price") or 0) or None
+                chg = raw.get("day_change")
+                chg = float(chg) if chg is not None else (price - prev if prev else None)
+                pct = raw.get("day_change_percentage")
+                item = {"price": round(price, 2), "change": round(chg, 2) if chg is not None else None,
+                        "change_pct": round(float(pct), 2) if pct is not None else None,
+                        "status": getattr(q, "data_status", None) or "LIVE"}
+        except Exception as exc:
+            item["error"] = f"{type(exc).__name__}"
+        out[key] = item
+    _INDEX_LIVE.update({"at": now, "data": out})
+    return out
+
+
 _LAST_TEST_ALERT = {"at": 0.0}
 
 
