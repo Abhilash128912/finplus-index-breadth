@@ -772,8 +772,10 @@ class MarketRegimeEngine:
         elif trend_code == "DOWNTREND":
             trend_color = "rose"
             trend_description = (
-                f"Bearish distribution dominant (Score: {score:+d}/100). Declines lead advances across the wider exchange (ADR: {bm_adr}:1), "
-                f"with persistent selling pressure in benchmark constituents."
+                f"Bearish distribution dominant (Score: {score:+d}/100). "
+                + (f"Declines lead advances across the wider exchange (ADR: {bm_adr}:1), " if bm_adr < 1.0 else
+                   f"Advances and declines are close across the wider exchange (ADR: {bm_adr}:1), but ")
+                + f"selling pressure sits in the benchmark heavyweights."
             )
         else:  # CHOPPY
             trend_color = "amber"
@@ -781,6 +783,17 @@ class MarketRegimeEngine:
                 f"Market is caught in an equilibrium tug-of-war without institutional thrust (Score: {score:+d}/100). "
                 f"Breadth is evenly split (ADR: {bm_adr}:1). High risk of intraday false breakouts."
             )
+
+        # Counter-trend bounce/dip: the day's bias can stay DOWN while the last 30 minutes are clearly rising
+        # (or the reverse). Say so plainly so a rising option is not a mystery.
+        bm_mom = (extras.get("breadth_momentum") or {}).get("change_pct")
+        if bm_mom is not None:
+            if trend_code in ("DOWNTREND", "STRONG_DOWNTREND") and bm_mom >= 3:
+                trend_description += (f" Right now a short-term BOUNCE is under way ({bm_mom:+.1f}% more stocks rising in the "
+                                      f"last 30 min) - the day's bias is still down, so longs/calls are counter-trend: keep them quick.")
+            elif trend_code in ("UPTREND", "STRONG_UPTREND") and bm_mom <= -3:
+                trend_description += (f" Right now a short-term DIP is under way ({bm_mom:+.1f}% of stocks turning down in the "
+                                      f"last 30 min) - the day's bias is still up, so shorts/puts are counter-trend: keep them quick.")
 
         # -------------------------------------------------------------
         # 3. INTRADAY EQUITIES DIRECTIVE
