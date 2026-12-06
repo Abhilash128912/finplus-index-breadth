@@ -162,13 +162,20 @@ class IndexBTSTEngine:
         bm_adr = 1.0
 
         if broad_market:
-            bm = broad_market.get("broad_market", {})
-            bm_adv = bm.get("advances", 0)
-            bm_dec = bm.get("declines", 0)
-            bm_adr = bm.get("advance_decline_ratio", 1.0)
+            bm = broad_market.get("broad_market") or {}
+            bm_adv = bm.get("advances")
+            bm_dec = bm.get("declines")
+            bm_adr = bm.get("advance_decline_ratio")
 
+            # NSE did not answer: the feed sends None for these. Without all-NSE breadth
+            # the veto cannot be checked, so BTST cannot qualify (and the cycle must not crash).
+            if bm_adv is None or bm_dec is None or bm_adr is None:
+                bm_adv = bm_adv or 0
+                bm_dec = bm_dec or 0
+                bm_adr = bm_adr if bm_adr is not None else 1.0
+                failed_gates.append("All-NSE breadth unavailable (NSE did not answer): broad market cannot be confirmed")
             # Strict Veto Rule: Declines must not dominate the exchange
-            if bm_adr >= 1.0 and bm_adv >= bm_dec:
+            elif bm_adr >= 1.0 and bm_adv >= bm_dec:
                 passed_gates.append(f"All-NSE Confluence: {bm_adv} Advances >= {bm_dec} Declines (ADR: {bm_adr}:1)")
             else:
                 is_divergence = True
