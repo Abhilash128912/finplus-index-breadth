@@ -133,8 +133,46 @@ class NiftyStructure:
             elif spot < avg * 0.9995:
                 pts -= 5
                 out["notes"].append("below session average")
+        # Inputs for the separate Nifty index call (see index_call_score)
+        if todays:
+            out["dev_from_avg_pct"] = round(100.0 * (spot / out["session_avg"] - 1.0), 3)
+            ref = todays[-7]["c"] if len(todays) >= 7 else todays[0]["o"]
+            out["momentum_30m_pct"] = round(100.0 * (spot / ref - 1.0), 3)
         out["points"] = pts
         return out
+
+
+def _ramp(x: float, full: float) -> float:
+    """Linear ramp clipped to -1..+1 (x == full -> 1.0). Replaces hard on/off cliffs."""
+    if not full:
+        return 0.0
+    return max(-1.0, min(1.0, x / full))
+
+
+def index_call_score(price: Dict[str, Any]) -> Optional[int]:
+    """Nifty's own direction score (-100..+100), from Nifty's price alone.
+
+    Kept apart from the all-stock regime so a weak broad market cannot hide a real Nifty move
+    (on 11 Dec Nifty rose 1.4% while the regime stayed CHOPPY / DIVERGENT all day).
+        40 x  price vs today's session average   (full at 0.15%)
+        30 x  last-30-minute move                (full at 0.20%)
+        15 x  opening range broken up / down
+        15 x  above a rising / below a falling 5-minute 20-EMA
+    """
+    if not price or price.get("dev_from_avg_pct") is None:
+        return None
+    notes = price.get("notes") or []
+    score = 40.0 * _ramp(float(price["dev_from_avg_pct"]), 0.15)
+    score += 30.0 * _ramp(float(price.get("momentum_30m_pct") or 0.0), 0.20)
+    if "above opening range" in notes:
+        score += 15.0
+    elif "below opening range" in notes:
+        score -= 15.0
+    if "above rising 20-EMA" in notes:
+        score += 15.0
+    elif "below falling 20-EMA" in notes:
+        score -= 15.0
+    return int(round(max(-100.0, min(100.0, score))))
 
 
 class BreadthMomentum:
@@ -172,14 +210,8 @@ class BreadthMomentum:
         change_pct = 100.0 * (cur[1] - then[1]) / max(cur[2], 1)
         out["change_pct"] = round(change_pct, 1)
         out["net_now"], out["net_30m_ago"] = cur[1], then[1]
-        if change_pct >= 6:
-            out["points"] = 10
-        elif change_pct >= 3:
-            out["points"] = 5
-        elif change_pct <= -6:
-            out["points"] = -10
-        elif change_pct <= -3:
-            out["points"] = -5
+        # Smooth ramp (full +/-10 at a 6% swing) instead of steps at 3% and 6%
+        out["points"] = int(round(10.0 * _ramp(change_pct, 6.0)))
         return out
 
 

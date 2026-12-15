@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.0] - 2026-12-15 - Trend engine v2 (branch `improve-trend-engine`, not live yet)
+### Added
+- **Daily trend and sideways filter** (idea borrowed from AlphaPulse): Nifty daily candles give an EMA 9/21, MACD and +DI/-DI vote scaled by AlphaPulse's smooth ADX ramp (up to +/-10 points). The 10-day Choppiness Index marks a sideways market (61.8 or more); then the daily trend scores nothing and a trend call needs +/-50 (strong +/-75) instead of +/-25 (+/-60).
+- **Nifty index call** (UP / DOWN / SIDEWAYS) from Nifty's own price: session average, 30-minute move, opening range and 5-minute 20-EMA. The divergence veto no longer hides a real Nifty move: when stocks are mixed but Nifty itself is moving, the options line says Nifty calls/puts only, half size.
+- **Bad-tick guard:** a Nifty jump of more than 0.4% within 3 minutes is held for one reading until the next one confirms it.
+- **Frozen-breadth guard:** NSE advances/declines unchanged for 5 minutes in market hours are left out of the score (and the divergence veto), and the status shows PARTIAL.
+
+### Changed
+- Score is a time-weighted 5-minute average, and a new regime must hold 2 minutes (not just 3 x 5-second cycles).
+- Smooth ramps replace step ladders for all-NSE breadth, Nifty 500 breadth, PCR, heavyweights and breadth momentum.
+
+### Fixed
+- Pre-open advance/decline counts were used all day when NSE's market-status call failed (4 Dec stuck at 1373/1474).
+
+### Replay of 3-15 Dec archive (9 sideways days)
+- Regime flips per day: 10.0 -> 3.0. Trend calls right 30 minutes later: 47% -> 49%.
+- Nifty index call: right on the rest of the day 46% (old regime 35%), next 30 minutes 52%.
+
+---
+
 ## [1.5.0] - 2026-11-08 (12:44 IST) - Commit `HEAD`
 ### Added
 - **Real-Time Regime Flip Instant NTFY Alerts:** Automated trigger that compares the current regime with the previous regime on every cycle. If the market trend shifts (e.g. from `UPTREND` to `CHOPPY_DIVERGENT`), it instantly fires a Priority 4/5 push alert to `Finplus-Delta` and `Finplus-Breadth` with direct "Open Cockpit" tap action buttons.
