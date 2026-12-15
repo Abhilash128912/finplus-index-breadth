@@ -43,6 +43,7 @@ from fastapi.staticfiles import StaticFiles
 
 from finplus_core.utils.logger import get_finplus_logger
 from finplus_index_breadth.analytics.index_btst_engine import IndexBTSTEngine
+import finplus_index_breadth.notifications.alert_guard  # noqa: F401  (only the Journal messages the phone)
 from finplus_index_breadth.notifications.ntfy_dispatcher import NTFYDispatcher
 from finplus_index_breadth.scheduler.market_scheduler import MarketScheduler, STALE_AFTER_SECONDS
 

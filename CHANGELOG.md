@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-12-15
+### Changed (fresh start)
+- Phone messages: direct posts to ntfy.sh and Pushover from this app are dropped (alert guard). Only the Trading Journal messages the phone, and it passes only Swing messages and its own Commodities, BTST and Swing trade alerts. Set PHONE_ALERTS_FROM_APP=1 to switch the guard off.
+
 ## [1.6.0] - 2026-12-15 - Trend engine v2 (branch `improve-trend-engine`, not live yet)
 ### Added
 - **Daily trend and sideways filter** (idea borrowed from AlphaPulse): Nifty daily candles give an EMA 9/21, MACD and +DI/-DI vote scaled by AlphaPulse's smooth ADX ramp (up to +/-10 points). The 10-day Choppiness Index marks a sideways market (61.8 or more); then the daily trend scores nothing and a trend call needs +/-50 (strong +/-75) instead of +/-25 (+/-60).
