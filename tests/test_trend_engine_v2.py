@@ -159,14 +159,25 @@ def test_bad_tick_is_held_once_then_real_move_accepted(tmp_path):
     assert MarketRegimeEngine.evaluate_regime(nb, sb, bm, now_dt=t)["data_status"] != "SUSPECT_TICK"
     nb, sb, bm = _inputs(spot=25460.2)  # -0.63% in 5 seconds
     res = MarketRegimeEngine.evaluate_regime(nb, sb, bm, now_dt=t + datetime.timedelta(seconds=5))
-    assert res["data_status"] == "SUSPECT_TICK" and res["should_alert"] is False
+    # the last good call is shown again (not UNKNOWN), so the Stock Scanner sees no outage
+    assert res.get("suspect_tick") is True and res["should_alert"] is False
+    assert res["regime"] != "UNKNOWN" and res["metrics"]["nifty_spot"] == 25620.0
     nb, sb, bm = _inputs(spot=25618.0)  # back to normal: the print was bad
-    assert MarketRegimeEngine.evaluate_regime(nb, sb, bm, now_dt=t + datetime.timedelta(seconds=10))["data_status"] != "SUSPECT_TICK"
+    assert not MarketRegimeEngine.evaluate_regime(nb, sb, bm, now_dt=t + datetime.timedelta(seconds=10)).get("suspect_tick")
     # a genuine fast move is held once, then accepted when the next reading confirms it
     nb, sb, bm = _inputs(spot=25480.0)
-    assert MarketRegimeEngine.evaluate_regime(nb, sb, bm, now_dt=t + datetime.timedelta(seconds=15))["data_status"] == "SUSPECT_TICK"
+    assert MarketRegimeEngine.evaluate_regime(nb, sb, bm, now_dt=t + datetime.timedelta(seconds=15)).get("suspect_tick")
     nb, sb, bm = _inputs(spot=25470.0)
-    assert MarketRegimeEngine.evaluate_regime(nb, sb, bm, now_dt=t + datetime.timedelta(seconds=20))["data_status"] != "SUSPECT_TICK"
+    res = MarketRegimeEngine.evaluate_regime(nb, sb, bm, now_dt=t + datetime.timedelta(seconds=20))
+    assert not res.get("suspect_tick") and res["metrics"]["nifty_spot"] == 25470.0
+
+
+def test_bad_tick_with_no_earlier_call_reports_no_reliable_data(tmp_path):
+    MarketRegimeEngine.reset_state_manager(tmp_path / "s.json")
+    MarketRegimeEngine._last_spot, MarketRegimeEngine._last_spot_ts = 25620.0, datetime.datetime(2026, 12, 4, 10, 0, tzinfo=IST).timestamp()
+    nb, sb, bm = _inputs(spot=25460.2)
+    res = MarketRegimeEngine.evaluate_regime(nb, sb, bm, now_dt=datetime.datetime(2026, 12, 4, 10, 0, 5, tzinfo=IST))
+    assert res["data_status"] == "SUSPECT_TICK" and res["regime"] == "UNKNOWN"
 
 
 def test_frozen_breadth_is_left_out(tmp_path):

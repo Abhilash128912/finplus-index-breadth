@@ -429,6 +429,7 @@ class MarketRegimeEngine:
     _suspect_spot: Optional[float] = None
     _breadth_sig: Optional[tuple] = None
     _breadth_since: float = 0.0
+    _last_good: Optional[Dict[str, Any]] = None
 
     @classmethod
     def get_state_manager(cls, state_file: Optional[Path | str] = None) -> MarketRegimeStateManager:
@@ -445,6 +446,7 @@ class MarketRegimeEngine:
                                                       min_confirm_seconds=REGIME_MIN_CONFIRM_SECONDS)
         cls._last_spot, cls._last_spot_ts, cls._suspect_spot = None, 0.0, None
         cls._breadth_sig, cls._breadth_since = None, 0.0
+        cls._last_good = None
         return cls._state_manager
 
     @classmethod
@@ -661,6 +663,18 @@ class MarketRegimeEngine:
 
         # GUARD: bad Nifty tick -> hold this cycle (no score, no flip) until the next reading confirms it
         is_bad_tick = (not is_stale and not is_missing) and cls.check_spot_tick(nifty_spot, now.timestamp())
+        if is_bad_tick and cls._last_good is not None:
+            # Keep showing the last good call for this one cycle instead of UNKNOWN, so the Stock Scanner
+            # does not treat a single bad print as an outage (and send an outage alert).
+            try:
+                last_ts = datetime.datetime.fromisoformat(cls._last_good["timestamp"]).timestamp()
+            except Exception:
+                last_ts = 0.0
+            if now.timestamp() - last_ts <= 60:
+                held = dict(cls._last_good)
+                held.update(timestamp=now.isoformat(), suspect_tick=True, should_alert=False, alert_reason="",
+                            suppression_reason="SUSPECT_TICK", transition={})
+                return held
 
         # -------------------------------------------------------------
         # GUARD: STALE OR MISSING DATA -> REGIME = UNKNOWN, ZERO ALERTS, ZERO FLIPS
@@ -1066,7 +1080,7 @@ class MarketRegimeEngine:
         else:
             btst_time_status = "MARKET CLOSED (Overnight Session)"
 
-        return {
+        result = {
             "timestamp": now.isoformat(),
             "data_status": resolved_status,
             "regime": trend_code,
@@ -1122,3 +1136,5 @@ class MarketRegimeEngine:
             "confirmed_regime": trend_code,
             "raw_score": score,
         }
+        cls._last_good = result
+        return result
