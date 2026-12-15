@@ -609,7 +609,10 @@ class NSEBroadMarketFeed:
         universe_name = "All NSE main-board equities (EQ/BE/BZ, ETFs excluded)"
         if exch:
             full_adv, full_dec, full_unc = exch["advances"], exch["declines"], exch["unchanged"]
-        elif raw_all_stocks.get("advances") is not None and not is_market_live:
+        elif (raw_all_stocks.get("advances") is not None and not is_market_live
+              and not is_regular_nse_market_open()):
+            # Pre-open counts only before 09:15. If NSE's market-status call fails during the session,
+            # is_market_live is False; without the clock check the frozen pre-open counts were used all day.
             full_adv = int(raw_all_stocks["advances"])
             full_dec = int(raw_all_stocks["declines"]) if raw_all_stocks.get("declines") is not None else None
             full_unc = int(raw_all_stocks["unchanged"]) if raw_all_stocks.get("unchanged") is not None else None

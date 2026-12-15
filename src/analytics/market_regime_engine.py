@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -53,6 +54,15 @@ try:
         DEFAULT_REGIME_STATE_PATH,
         REGIME_LEVELS,
         REGIME_LABELS,
+        SCORE_SMOOTHING_SECONDS,
+        REGIME_MIN_CONFIRM_SECONDS,
+        RANGE_MODE_TREND_ENTER,
+        RANGE_MODE_STRONG_ENTER,
+        BAD_TICK_JUMP_PCT,
+        BAD_TICK_WINDOW_SECONDS,
+        FROZEN_BREADTH_SECONDS,
+        INDEX_CALL_ENTER,
+        INDEX_CALL_EXIT,
     )
 except ImportError:
     from finplus_index_breadth.config.regime_config import (
@@ -69,9 +79,29 @@ except ImportError:
         DEFAULT_REGIME_STATE_PATH,
         REGIME_LEVELS,
         REGIME_LABELS,
+        SCORE_SMOOTHING_SECONDS,
+        REGIME_MIN_CONFIRM_SECONDS,
+        RANGE_MODE_TREND_ENTER,
+        RANGE_MODE_STRONG_ENTER,
+        BAD_TICK_JUMP_PCT,
+        BAD_TICK_WINDOW_SECONDS,
+        FROZEN_BREADTH_SECONDS,
+        INDEX_CALL_ENTER,
+        INDEX_CALL_EXIT,
     )
 
 logger = get_finplus_logger("MarketRegimeEngine")
+
+# Normal entry thresholds (compute_hysteresis_zone swaps in stricter ones in range mode)
+_CFG_STRONG_UP_ENTER, _CFG_UP_ENTER = STRONG_UPTREND_ENTER, UPTREND_ENTER
+_CFG_DOWN_ENTER, _CFG_STRONG_DOWN_ENTER = DOWNTREND_ENTER, STRONG_DOWNTREND_ENTER
+
+
+def _ramp(x: float, full: float) -> float:
+    """Linear ramp clipped to -1..+1 (x == full -> 1.0). Replaces hard on/off cliffs in the score."""
+    if not full:
+        return 0.0
+    return max(-1.0, min(1.0, x / full))
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
@@ -87,10 +117,19 @@ class MarketRegimeStateManager:
         state_file: Optional[Path | str] = None,
         confirmation_count: int = REGIME_CONFIRMATION_COUNT,
         cooldown_seconds: int = REGIME_ALERT_COOLDOWN_SECONDS,
+        min_confirm_seconds: float = 0.0,
     ):
         self.state_file = Path(state_file) if state_file else DEFAULT_REGIME_STATE_PATH
         self.confirmation_count = confirmation_count
         self.cooldown_seconds = cooldown_seconds
+        # A new regime must also hold this long before it is confirmed (0 = cycles only)
+        self.min_confirm_seconds = float(min_confirm_seconds or 0.0)
+        self.pending_since: float = 0.0
+
+        # Time-weighted score smoothing and the separate Nifty index call (in memory)
+        self._smooth: Dict[str, Dict[str, Any]] = {}
+        self.index_call: str = "SIDEWAYS"
+        self.index_call_day: Optional[str] = None
 
         # Core state variables
         self.current_regime: str = "CHOPPY"
@@ -138,13 +177,23 @@ class MarketRegimeStateManager:
             logger.warning("Could not save regime state to %s: %s", self.state_file, e)
 
     @classmethod
-    def compute_hysteresis_zone(cls, score: int, current_regime: str, is_divergence: bool = False) -> str:
+    def compute_hysteresis_zone(cls, score: int, current_regime: str, is_divergence: bool = False,
+                                range_mode: bool = False) -> str:
         """
         Calculates raw regime zone using multi-band hysteresis entry/exit thresholds.
         Between boundary bands, retains the current regime to eliminate flip-flop wobbles.
+        range_mode (Nifty sideways on the daily chart): entering a trend needs +/-50 (strong +/-75)
+        instead of +/-25 (strong +/-60). Exits are unchanged, so a trend already called is held as before.
         """
         if is_divergence:
             return "CHOPPY_DIVERGENT"
+
+        if range_mode:
+            STRONG_UPTREND_ENTER, UPTREND_ENTER = RANGE_MODE_STRONG_ENTER, RANGE_MODE_TREND_ENTER
+            DOWNTREND_ENTER, STRONG_DOWNTREND_ENTER = -RANGE_MODE_TREND_ENTER, -RANGE_MODE_STRONG_ENTER
+        else:
+            STRONG_UPTREND_ENTER, UPTREND_ENTER = _CFG_STRONG_UP_ENTER, _CFG_UP_ENTER
+            DOWNTREND_ENTER, STRONG_DOWNTREND_ENTER = _CFG_DOWN_ENTER, _CFG_STRONG_DOWN_ENTER
 
         cur = current_regime or "CHOPPY"
 
@@ -220,6 +269,7 @@ class MarketRegimeStateManager:
         score: int,
         is_divergence: bool = False,
         now_dt: Optional[datetime.datetime] = None,
+        range_mode: bool = False,
     ) -> Dict[str, Any]:
         """
         Evaluates score against hysteresis, enforces N=3 confirmation,
@@ -245,7 +295,7 @@ class MarketRegimeStateManager:
         )
 
         # 1. Calculate raw target zone using Hysteresis
-        raw_zone = self.compute_hysteresis_zone(score, self.current_regime, is_divergence)
+        raw_zone = self.compute_hysteresis_zone(score, self.current_regime, is_divergence, range_mode)
 
         # 2. Confirmation Logic (N consecutive evaluations in new zone)
         regime_flipped = False
@@ -257,15 +307,19 @@ class MarketRegimeStateManager:
             else:
                 self.pending_candidate = raw_zone
                 self.pending_count = 1
+                self.pending_since = now_ts
 
-            if self.pending_count >= self.confirmation_count:
+            held_long_enough = (now_ts - (self.pending_since or now_ts)) >= self.min_confirm_seconds
+            if self.pending_count >= self.confirmation_count and held_long_enough:
                 self.current_regime = raw_zone
                 self.pending_candidate = None
                 self.pending_count = 0
+                self.pending_since = 0.0
                 regime_flipped = True
         else:
             self.pending_candidate = None
             self.pending_count = 0
+            self.pending_since = 0.0
 
         # 3. Alert Eligibility Evaluation
         should_alert = False
@@ -327,23 +381,108 @@ class MarketRegimeStateManager:
         }
 
 
+    def smooth(self, key: str, value: float, now_dt: datetime.datetime,
+               tau_seconds: float = SCORE_SMOOTHING_SECONDS) -> float:
+        """Time-weighted average of a score (works the same whatever the poll interval).
+        Starts fresh each day and after a gap of 30+ minutes."""
+        now_ts = now_dt.timestamp()
+        day = now_dt.strftime("%Y-%m-%d")
+        st = self._smooth.get(key)
+        if not st or st["day"] != day or now_ts - st["ts"] > 1800 or tau_seconds <= 0:
+            st = {"value": float(value), "ts": now_ts, "day": day}
+        else:
+            dt = max(0.0, now_ts - st["ts"])
+            alpha = 1.0 - math.exp(-dt / tau_seconds)
+            st = {"value": st["value"] + alpha * (float(value) - st["value"]), "ts": now_ts, "day": day}
+        self._smooth[key] = st
+        return st["value"]
+
+    def update_index_call(self, score: Optional[float], now_dt: datetime.datetime, range_mode: bool = False) -> str:
+        """Nifty's own call with a hold band: UP/DOWN from +/-40 (+/-60 in range mode), back to SIDEWAYS under 20."""
+        day = now_dt.strftime("%Y-%m-%d")
+        if self.index_call_day != day:
+            self.index_call, self.index_call_day = "SIDEWAYS", day
+        if score is None:
+            return self.index_call
+        enter = INDEX_CALL_ENTER + (20 if range_mode else 0)
+        cur = self.index_call
+        if score >= enter:
+            cur = "UP"
+        elif score <= -enter:
+            cur = "DOWN"
+        elif abs(score) < INDEX_CALL_EXIT:
+            cur = "SIDEWAYS"
+        elif cur == "UP" and score < 0 or cur == "DOWN" and score > 0:
+            cur = "SIDEWAYS"
+        self.index_call = cur
+        return cur
+
+
 class MarketRegimeEngine:
     """Evaluates macro breadth and constituent momentum to determine intraday trading directives."""
 
     _state_manager: Optional[MarketRegimeStateManager] = None
 
+    # Data guards (in memory): bad Nifty ticks and frozen NSE breadth counts
+    _last_spot: Optional[float] = None
+    _last_spot_ts: float = 0.0
+    _suspect_spot: Optional[float] = None
+    _breadth_sig: Optional[tuple] = None
+    _breadth_since: float = 0.0
+
     @classmethod
     def get_state_manager(cls, state_file: Optional[Path | str] = None) -> MarketRegimeStateManager:
         """Returns singleton MarketRegimeStateManager instance."""
         if cls._state_manager is None or state_file is not None:
-            cls._state_manager = MarketRegimeStateManager(state_file=state_file)
+            cls._state_manager = MarketRegimeStateManager(state_file=state_file,
+                                                          min_confirm_seconds=REGIME_MIN_CONFIRM_SECONDS)
         return cls._state_manager
 
     @classmethod
     def reset_state_manager(cls, state_file: Optional[Path | str] = None) -> MarketRegimeStateManager:
-        """Resets state manager for testing."""
-        cls._state_manager = MarketRegimeStateManager(state_file=state_file)
+        """Resets state manager (and data guards) for testing."""
+        cls._state_manager = MarketRegimeStateManager(state_file=state_file,
+                                                      min_confirm_seconds=REGIME_MIN_CONFIRM_SECONDS)
+        cls._last_spot, cls._last_spot_ts, cls._suspect_spot = None, 0.0, None
+        cls._breadth_sig, cls._breadth_since = None, 0.0
         return cls._state_manager
+
+    @classmethod
+    def check_spot_tick(cls, spot: Optional[float], now_ts: float) -> bool:
+        """Bad-tick guard. Returns True if this Nifty spot looks like a one-off bad print.
+
+        A jump of more than BAD_TICK_JUMP_PCT within BAD_TICK_WINDOW_SECONDS of the last good reading is
+        held back once. If the next reading stays near the new level, the move is real and is accepted.
+        (On 4 Dec the feed printed 25460 at 10:05 and 25376 at 15:20 while Nifty traded near 25620.)
+        """
+        if spot is None:
+            return False
+        last, last_ts = cls._last_spot, cls._last_spot_ts
+        if last is None or now_ts - last_ts > BAD_TICK_WINDOW_SECONDS:
+            cls._last_spot, cls._last_spot_ts, cls._suspect_spot = spot, now_ts, None
+            return False
+        jump_pct = abs(spot / last - 1.0) * 100.0
+        if jump_pct <= BAD_TICK_JUMP_PCT:
+            cls._last_spot, cls._last_spot_ts, cls._suspect_spot = spot, now_ts, None
+            return False
+        if cls._suspect_spot is not None and abs(spot / cls._suspect_spot - 1.0) * 100.0 <= 0.15:
+            cls._last_spot, cls._last_spot_ts, cls._suspect_spot = spot, now_ts, None
+            return False  # second reading confirms the move
+        cls._suspect_spot = spot
+        return True
+
+    @classmethod
+    def check_breadth_frozen(cls, adv: Optional[int], dec: Optional[int], now_ts: float, market_open: bool) -> bool:
+        """Frozen-breadth guard: True when NSE advances/declines have not changed for FROZEN_BREADTH_SECONDS
+        during market hours (on 4 Dec they read 1373/1474 all day; on 15 Dec they stuck for 25 minutes twice)."""
+        if adv is None or dec is None or not market_open:
+            cls._breadth_sig, cls._breadth_since = None, 0.0
+            return False
+        sig = (int(adv), int(dec))
+        if sig != cls._breadth_sig:
+            cls._breadth_sig, cls._breadth_since = sig, now_ts
+            return False
+        return (now_ts - cls._breadth_since) >= FROZEN_BREADTH_SECONDS
 
     @classmethod
     def evaluate_regime(
@@ -520,11 +659,14 @@ class MarketRegimeEngine:
                 "raw_score": 0,
             }
 
+        # GUARD: bad Nifty tick -> hold this cycle (no score, no flip) until the next reading confirms it
+        is_bad_tick = (not is_stale and not is_missing) and cls.check_spot_tick(nifty_spot, now.timestamp())
+
         # -------------------------------------------------------------
         # GUARD: STALE OR MISSING DATA -> REGIME = UNKNOWN, ZERO ALERTS, ZERO FLIPS
         # -------------------------------------------------------------
-        if is_stale or is_missing:
-            resolved_status = "STALE" if is_stale else "PARTIAL"
+        if is_stale or is_missing or is_bad_tick:
+            resolved_status = "SUSPECT_TICK" if is_bad_tick else ("STALE" if is_stale else "PARTIAL")
             trend_code = "UNKNOWN"
             trend_label = "UNKNOWN (NO RELIABLE DATA)"
             score = 0
@@ -630,6 +772,9 @@ class MarketRegimeEngine:
         bm_dec = int(bm_data.get("declines", 0))
         bm_adr = float(bm_data.get("advance_decline_ratio", 1.0))
         bm_total = bm_data.get("total_stocks")
+        breadth_frozen = cls.check_breadth_frozen(bm_adv, bm_dec, now.timestamp(), True)
+        if breadth_frozen and resolved_status == "OK":
+            resolved_status = "PARTIAL"
 
         # Extract Segment & Derivatives Confluence (Zero fabricated defaults)
         segs = broad_market.get("segments", {}) if broad_market else {}
@@ -666,42 +811,23 @@ class MarketRegimeEngine:
         else:
             # If Sensex constituent breadth is unavailable, scale the full 30 benchmark points to Nifty WABI
             raw_score += (nifty_wabi * 30.0)
-        hw_points_map = {5: 10.0, 4: 6.0, 3: 0.0, 2: -6.0, 1: -10.0, 0: -10.0}
-        raw_score += hw_points_map.get(nifty_hw_above, 0.0)
+        # Heavyweights above VWAP: even steps (5 -> +10, 4 -> +6, 3 -> +2, 2 -> -2, 1 -> -6, 0 -> -10)
+        if nifty_hw:
+            raw_score += 10.0 * (nifty_hw_above - 2.5) / 2.5
 
         # Pillar 2: Broad Market Participation (Max 35 points)
-        if bm_adr >= 2.0:
-            raw_score += 25.0
-        elif bm_adr >= 1.5:
-            raw_score += 20.0
-        elif bm_adr >= 1.2:
-            raw_score += 12.0
-        elif bm_adr >= 1.0:
-            raw_score += 5.0
-        elif bm_adr >= 0.85:
-            raw_score -= 5.0
-        elif bm_adr >= 0.65:
-            raw_score -= 12.0
-        elif bm_adr >= 0.50:
-            raw_score -= 20.0
-        else:
-            raw_score -= 25.0
-
-        if n500_adv >= 300:
-            raw_score += 10.0
-        elif n500_dec >= 300:
-            raw_score -= 10.0
+        # Smooth ramps on net breadth ((adv - dec) / (adv + dec)) instead of an 8-step ladder:
+        # full +/-25 at 2:1 either way, 0 when advances equal declines (the old ladder gave +5 at 1:1).
+        if not breadth_frozen:
+            net_breadth = (bm_adv - bm_dec) / max(bm_adv + bm_dec, 1)
+            raw_score += 25.0 * _ramp(net_breadth, 1.0 / 3.0)
+        if (n500_adv + n500_dec) > 0:
+            raw_score += 10.0 * _ramp((n500_adv - n500_dec) / (n500_adv + n500_dec), 0.2)
 
         # Pillar 3: Derivatives & Volatility Confluence (Max 25 points)
         if pcr_val is not None:
-            if pcr_val >= 1.30:
-                raw_score += 10.0
-            elif pcr_val >= 1.15:
-                raw_score += 5.0
-            elif pcr_val <= 0.70:
-                raw_score -= 10.0
-            elif pcr_val <= 0.85:
-                raw_score -= 5.0
+            # Ramp: PCR 1.0 -> 0, 1.30+ -> +10, 0.70 or lower -> -10
+            raw_score += 10.0 * _ramp(pcr_val - 1.0, 0.30)
 
         if vix_val is not None:
             if nifty_chg >= 0:
@@ -724,10 +850,28 @@ class MarketRegimeEngine:
                 raw_score -= 5.0
 
         # Pillar 4: Nifty price structure, breadth momentum, sector rotation, option-chain OI change (max +/-35)
+        # (includes the daily trend points when the market is not in a range, see daily_trend.py)
         extras = (broad_market or {}).get("trend_extras") or {}
         raw_score += float(extras.get("total_points") or 0)
+        if breadth_frozen:
+            raw_score -= float((extras.get("breadth_momentum") or {}).get("points") or 0)
+        daily = extras.get("daily") or {}
+        range_mode = bool(daily.get("is_range"))
 
-        score = max(-100, min(100, round(raw_score)))
+        instant_score = max(-100, min(100, round(raw_score)))
+
+        # Steadier score: time-weighted average over ~5 minutes; the regime is judged on this one
+        mgr = cls.get_state_manager()
+        score = max(-100, min(100, round(mgr.smooth("cti", instant_score, now))))
+
+        # Nifty's own call (price only), so the all-stock divergence veto cannot hide a real Nifty move
+        try:
+            from src.analytics.trend_extras import index_call_score
+        except ImportError:  # pragma: no cover
+            from finplus_index_breadth.src.analytics.trend_extras import index_call_score
+        idx_raw = index_call_score(extras.get("price") or {})
+        idx_score = round(mgr.smooth("index", idx_raw, now)) if idx_raw is not None else None
+        index_call = mgr.update_index_call(idx_score, now, range_mode)
 
         # -------------------------------------------------------------
         # 2. DIVERGENCE VETO GUARD & HYSTERESIS REGIME CLASSIFICATION
@@ -735,12 +879,12 @@ class MarketRegimeEngine:
         is_divergence = False
         sensex_wabi_bullish = (sensex_wabi >= 0.25) if has_sensex_breadth else False
         # Divergence: bluechips up while the wider market falls (relative test: works for any universe size)
-        if (nifty_wabi >= 0.25 or sensex_wabi_bullish) and (bm_adr < 0.85 or bm_dec > bm_adv * 1.25):
+        if not breadth_frozen and (nifty_wabi >= 0.25 or sensex_wabi_bullish) and (bm_adr < 0.85 or bm_dec > bm_adv * 1.25):
             is_divergence = True
 
         # Process through state manager (Hysteresis, Confirmation, Cooldown, Market Hours)
-        mgr = cls.get_state_manager()
-        regime_step = mgr.process_evaluation(score=score, is_divergence=is_divergence, now_dt=now)
+        regime_step = mgr.process_evaluation(score=score, is_divergence=is_divergence, now_dt=now,
+                                             range_mode=range_mode)
         trend_code = regime_step["current_regime"]
         trend_label = REGIME_LABELS.get(trend_code, "CHOPPY / SIDEWAYS")
 
@@ -794,6 +938,17 @@ class MarketRegimeEngine:
             elif trend_code in ("UPTREND", "STRONG_UPTREND") and bm_mom <= -3:
                 trend_description += (f" Right now a short-term DIP is under way ({bm_mom:+.1f}% of stocks turning down in the "
                                       f"last 30 min) - the day's bias is still up, so shorts/puts are counter-trend: keep them quick.")
+
+        # Plain notes on the new filters and guards
+        if range_mode and trend_code in ("CHOPPY", "CHOPPY_DIVERGENT"):
+            trend_description += (f" Nifty has been moving sideways on the daily chart (10-day choppiness "
+                                  f"{daily.get('choppiness')}), so a trend call needs a score of +/-{RANGE_MODE_TREND_ENTER}.")
+        if breadth_frozen:
+            trend_description += (" NSE advance/decline counts have not changed for over "
+                                  f"{FROZEN_BREADTH_SECONDS // 60} minutes, so they are left out of the score until they move again.")
+        if index_call in ("UP", "DOWN"):
+            word = "rising" if index_call == "UP" else "falling"
+            trend_description += f" Nifty itself is {word} (index call {index_call}, {idx_score:+d})."
 
         # -------------------------------------------------------------
         # 3. INTRADAY EQUITIES DIRECTIVE
@@ -877,6 +1032,16 @@ class MarketRegimeEngine:
                 "Bearish pressure dominant. Limit Put buying to confirmed breakdown retests. "
                 f"Take profits quickly into sudden flushes.{vol_note}"
             )
+        elif index_call in ("UP", "DOWN"):  # CHOPPY / DIVERGENT stocks, but Nifty itself is moving
+            side = "CALL" if index_call == "UP" else "PUT"
+            option_action = f"NIFTY {side}S ONLY, HALF SIZE (INDEX MOVING, STOCKS MIXED)"
+            option_badge = f"SELECTIVE NIFTY {side}S"
+            option_color = "emerald" if index_call == "UP" else "rose"
+            option_guidance = (
+                f"Most stocks are not confirming, but Nifty's own price is {'rising' if index_call == 'UP' else 'falling'} "
+                f"(above/below its session average, opening range and 30-minute move agree). Only Nifty {side.lower()}s, "
+                f"half the normal size, quick exits; stay out if the index call goes back to SIDEWAYS.{vol_note}"
+            )
         else:  # CHOPPY or CHOPPY_DIVERGENT
             option_action = "DO NOT BUY OPTIONS TODAY (CHOP / HIGH THETA DECAY RISK)"
             option_badge = "NO TRADE (OPTIONS)"
@@ -913,7 +1078,16 @@ class MarketRegimeEngine:
                 "color": trend_color,
                 "description": trend_description,
                 "is_divergence": is_divergence,
+                "instant_score": instant_score,
+                "range_mode": range_mode,
             },
+            "index_call": {
+                "call": index_call,
+                "score": idx_score,
+                "note": "Nifty's own direction from its price (session average, 30-minute move, opening range, 20-EMA)",
+            },
+            "daily_trend": daily,
+            "breadth_frozen": breadth_frozen,
             "equities_directive": {
                 "action": equity_action,
                 "badge": equity_badge,

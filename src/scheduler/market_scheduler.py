@@ -21,6 +21,7 @@ from finplus_core.utils.logger import get_finplus_logger
 from finplus_index_breadth.analytics.index_btst_engine import IndexBTSTEngine
 from finplus_index_breadth.analytics.market_regime_engine import MarketRegimeEngine
 from finplus_index_breadth.analytics import trend_extras
+from finplus_index_breadth.analytics.daily_trend import DailyTrend
 from finplus_index_breadth.analytics.regime_log import RegimeLog
 from finplus_index_breadth.analytics.vwap_breadth_engine import VWAPBreadthEngine
 from finplus_index_breadth.feeds.indmoney_market_feed import INDMoneyMarketFeed
@@ -69,6 +70,7 @@ class MarketScheduler:
         self._listeners: List[Callable[[Dict[str, Any]], None]] = []
         self.nifty_structure = trend_extras.NiftyStructure(self.feed.auth_client)
         self.breadth_momentum = trend_extras.BreadthMomentum()
+        self.daily_trend = DailyTrend(self.feed.auth_client)
         self.regime_log = RegimeLog()
 
     def register_listener(self, callback: Callable[[Dict[str, Any]], None]) -> None:
@@ -117,6 +119,8 @@ class MarketScheduler:
                     "breadth_momentum": self.breadth_momentum.evaluate(),
                     "sectors": trend_extras.sector_points((bm.get("sector_rotation") or {}).get("sectors") or []),
                     "oi_change": trend_extras.oi_change_points(bm.get("derivatives") or {}),
+                    # Daily trend + sideways filter (AlphaPulse idea); 0 points when Nifty is in a range
+                    "daily": self.daily_trend.evaluate(),
                 }
                 extras["total_points"] = sum(int(v.get("points") or 0) for v in extras.values() if isinstance(v, dict))
                 if self.latest_broad_market is not None:

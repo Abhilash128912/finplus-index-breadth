@@ -229,10 +229,13 @@ def test_india_vix_none_scores_cleanly_partial_status(tmp_path):
         "wabi_score": 0.70,
     }
 
-    # Evaluate with N=3 confirmation cycles
+    # Evaluate through the confirmation rule: N=3 cycles AND the new regime held for 2 minutes
+    import datetime as _dt
+    t0 = _dt.datetime(2026, 12, 14, 11, 0, tzinfo=_dt.timezone(_dt.timedelta(hours=5, minutes=30)))
     res = None
-    for _ in range(3):
-        res = MarketRegimeEngine.evaluate_regime(nifty_breadth, sensex_breadth, broad_market=broad_market)
+    for i in range(4):
+        res = MarketRegimeEngine.evaluate_regime(nifty_breadth, sensex_breadth, broad_market=broad_market,
+                                                 now_dt=t0 + _dt.timedelta(seconds=60 * i))
 
     # Must NOT be forced to UNKNOWN (spot and breadth are healthy)
     assert res["regime"] != "UNKNOWN"
@@ -531,13 +534,17 @@ def test_sensex_failure_does_not_mark_broad_market_stale(monkeypatch):
             headers = {}
             def json(self):
                 if "allIndices" in url:
-                    return {"data": [{"index": "NIFTY 50", "last": 25500.0, "variation": 50.0, "percentChange": 0.2}]}
+                    # Live session: breadth comes from NSE's live counts (here Nifty 500), never the pre-open list
+                    return {"data": [{"index": "NIFTY 50", "last": 25500.0, "variation": 50.0, "percentChange": 0.2},
+                                     {"index": "NIFTY 500", "advances": 180, "declines": 310, "unchanged": 10}]}
                 return {"advances": 300, "declines": 700, "unchanged": 50}
         return MockNse()
 
     monkeypatch.setattr(feed.session, "get", mock_get)
 
     res = feed.fetch_broad_market_breadth()
+    # During market hours the pre-open list must not be used as live breadth
+    assert res["broad_market"]["advances"] == 180
     # Broad market status must be PARTIAL (not STALE)
     assert res["data_status"] == "PARTIAL"
     assert res["sensex_spot"] is None
