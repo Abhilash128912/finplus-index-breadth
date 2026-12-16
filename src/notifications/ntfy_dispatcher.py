@@ -183,7 +183,7 @@ class NTFYDispatcher:
         vix_info = bm_root.get("vix", {})
         deriv_info = bm_root.get("derivatives", {})
 
-        title = f"FinPlus Breadth | Regime Flip | {now_str}"
+        title = f"Market Trend | Trend change | {now_str}"
 
         msg_lines = [
             f"REGIME TRANSITION: {prev_label} -> {new_label} (CTI: {score_label})",
@@ -239,7 +239,7 @@ class NTFYDispatcher:
         vix_str = f"VIX {float(vix_val):.2f}" if vix_val is not None else "VIX N/A"
         pcr_str = f"PCR {float(pcr_val):.2f}" if pcr_val is not None else "PCR N/A"
 
-        title = f"FinPlus Breadth | {now_str}"
+        title = f"Market Trend | {now_str}"
 
         spot_str = f"NIFTY {nifty_spot:,.0f}" if nifty_spot is not None else "NIFTY N/A"
         chg_str = f" ({nifty_chg:+.2f}%)" if nifty_chg is not None else ""
