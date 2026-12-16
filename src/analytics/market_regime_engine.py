@@ -140,6 +140,25 @@ class MarketRegimeStateManager:
         self.opened_alert_date: Optional[str] = None
 
         self.load_state()
+        # Render wipes the disk on every deploy or restart, which used to bring the trend back as CHOPPY
+        if os.getenv("RENDER") and not self.state_file.exists():
+            self.restore_from_journal()
+
+    def restore_from_journal(self) -> None:
+        """Takes the last trend the Journal recorded (it saves this app's call every 5 minutes)."""
+        url = os.getenv("JOURNAL_URL", "https://finplus-trading-journal.onrender.com").rstrip("/") + "/api/archive/regime"
+        try:
+            import requests
+            rows = requests.get(url, params={"days": 7}, timeout=20).json()
+            for row in reversed(rows):
+                code = str(row.get("regime") or "")
+                if code in ("STRONG_UPTREND", "UPTREND", "CHOPPY", "CHOPPY_DIVERGENT", "DOWNTREND", "STRONG_DOWNTREND"):
+                    self.current_regime = code
+                    self.last_alerted_regime = code
+                    logger.info("Restored market trend %s from the Journal (%s)", code, row.get("ts"))
+                    return
+        except Exception as e:
+            logger.warning("Could not restore the market trend from the Journal: %s", e)
 
     def load_state(self) -> None:
         """Loads persisted state from JSON file."""
