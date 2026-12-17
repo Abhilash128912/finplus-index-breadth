@@ -688,6 +688,10 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       } else if (istHours === 9 && istMinutes < 15) {
         statusPill.textContent = 'NSE/BSE: PRE-MARKET (09:00 - 09:15 IST)';
         statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-amber-950 border border-amber-500/40 text-amber-300 font-mono';
+      } else if (istHours < 9) {
+        // Early morning: the market has not opened yet today, so this is not "post-market".
+        statusPill.textContent = 'NSE/BSE: CLOSED (OPENS 09:15 IST) • FIGURES FROM LAST SESSION';
+        statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-400 font-mono';
       } else {
         statusPill.textContent = 'NSE/BSE: CLOSED (POST-MARKET)';
         statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-400 font-mono';
