@@ -265,7 +265,7 @@ class NTFYDispatcher:
         """Dispatches clean 3:15 PM IST BTST notification."""
         now_str = datetime.datetime.now(tz=IST).strftime("%H:%M IST")
         decision = btst_result.get("decision", "CASH_PROTECT_STANDBY")
-        title = f"FinPlus BTST | {now_str} | {decision}"
+        title = f"Crestora BTST | {now_str} | {decision}"
 
         if decision == "QUALIFIED_CALL_BUY":
             nifty_opt = btst_result.get("nifty_option_recommendation", {})
