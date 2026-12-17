@@ -272,7 +272,7 @@ def trigger_test_alert() -> Dict[str, Any]:
         return {"delivered": False, "reason": "Wait a minute before sending another test."}
     _LAST_TEST_ALERT["at"] = _t.time()
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).strftime("%H:%M IST")
-    ok = relay_via_journal("FinPlus test", f"Market Trend test message at {now}. Phone alerts are working.", 4)
+    ok = relay_via_journal("Crestora test", f"Market Trend test message at {now}. Phone alerts are working.", 4)
     return {"delivered": ok, "reason": None if ok else "Not sent (laptop copy stays quiet, or the Journal is unreachable)."}
 
 

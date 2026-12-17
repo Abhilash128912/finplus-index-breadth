@@ -1,7 +1,7 @@
 @echo off
-title FinPlus+ Index Breadth & BTST Engine Daemon
+title Crestora Index Breadth & BTST Engine Daemon
 echo ========================================================
-echo   Starting FinPlus+ Index Breadth & BTST Engine
+echo   Starting Crestora Index Breadth & BTST Engine
 echo   Port: http://127.0.0.1:8000
 echo   Live Cloud: https://finplus-index-breadth.onrender.com
 echo   Phone: ntfy topic Finplus-Market
