@@ -17,7 +17,7 @@ from __future__ import annotations
 import datetime
 import threading
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import requests
 
@@ -442,6 +442,42 @@ class NSEBroadMarketFeed:
     EQUITY_SERIES = ("EQ", "BE", "BZ")
     BREADTH_CACHE_SECONDS = 60.0
 
+    # NSE allIndices name -> short label. Shown on the dashboard only; not part of any score.
+    DISPLAY_ONLY_SECTORS = {
+        "NIFTY FINANCIAL SERVICES": "FIN SERVICES",
+        "NIFTY PRIVATE BANK": "PVT BANK",
+        "NIFTY PSU BANK": "PSU BANK",
+        "NIFTY REALTY": "REALTY",
+        "NIFTY OIL & GAS": "OIL & GAS",
+        "NIFTY HEALTHCARE INDEX": "HEALTHCARE",
+        "NIFTY CONSUMER DURABLES": "CONS DURABLES",
+        "NIFTY MEDIA": "MEDIA",
+        "NIFTY INDIA DEFENCE": "DEFENCE",
+        "NIFTY PSE": "PSE",
+    }
+
+    @staticmethod
+    def _sector_rows(idx_map: Dict[str, Any], names: List[str], labels: Optional[Dict[str, str]] = None) -> List[Dict[str, Any]]:
+        """Sector index rows (name, last, % change) sorted best first. Indices missing or unreadable are skipped."""
+        rows: List[Dict[str, Any]] = []
+        for sec_name in names:
+            sec_data = idx_map.get(sec_name) or {}
+            if not sec_data:
+                continue
+            try:
+                last = float(sec_data.get("last", 0.0))
+                chg = round(float(sec_data.get("percentChange", 0.0)), 2)
+            except (TypeError, ValueError):
+                continue
+            rows.append({
+                "name": (labels or {}).get(sec_name) or sec_name.replace("NIFTY ", ""),
+                "full_name": sec_name,
+                "last": last,
+                "change_pct": chg,
+            })
+        rows.sort(key=lambda x: x["change_pct"], reverse=True)
+        return rows
+
     @staticmethod
     def _is_etf(symbol: str) -> bool:
         s = str(symbol or "").upper()
@@ -712,17 +748,10 @@ class NSEBroadMarketFeed:
             "NIFTY BANK", "NIFTY IT", "NIFTY AUTO", 
             "NIFTY PHARMA", "NIFTY FMCG", "NIFTY METAL", "NIFTY ENERGY"
         ]
-        sector_items = []
-        for sec_name in tracked_sectors:
-            sec_data = idx_map.get(sec_name, {})
-            if sec_data:
-                sector_items.append({
-                    "name": sec_name.replace("NIFTY ", ""),
-                    "full_name": sec_name,
-                    "last": float(sec_data.get("last", 0.0)),
-                    "change_pct": round(float(sec_data.get("percentChange", 0.0)), 2),
-                })
-        sector_items.sort(key=lambda x: x["change_pct"], reverse=True)
+        sector_items = self._sector_rows(idx_map, tracked_sectors)
+        # Display-only extra sectors for the Sector Rotation strip. Kept out of "sectors" on purpose:
+        # that list feeds the trend score (sector points) and the leader/laggard call, which stay as they are.
+        more_sector_items = self._sector_rows(idx_map, list(self.DISPLAY_ONLY_SECTORS.keys()), labels=self.DISPLAY_ONLY_SECTORS)
         top_leader = sector_items[0] if sector_items else {}
         top_laggard = sector_items[-1] if sector_items else {}
 
@@ -828,6 +857,7 @@ class NSEBroadMarketFeed:
                 "leader": top_leader,
                 "laggard": top_laggard,
                 "sectors": sector_items,
+                "more_sectors": more_sector_items,
             },
             "vix": {
                 "value": vix_val,

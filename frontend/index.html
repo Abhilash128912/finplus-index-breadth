@@ -781,16 +781,22 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       const secStrip = document.getElementById('sector-rotation-strip');
       if (secStrip && secRot.sectors && secRot.sectors.length > 0) {
         let secHtml = '<span class="text-slate-400 font-semibold uppercase text-[10px] mr-1">Sector Rotation:</span>';
-        secRot.sectors.forEach(s => {
+        const secChip = (s, extra) => {
           const isPos = s.change_pct >= 0;
-          secHtml += `
-            <span class="px-2 py-0.5 rounded font-mono font-bold text-[10px] ${
+          return `
+            <span class="px-2 py-0.5 rounded font-mono ${extra ? 'font-semibold opacity-80' : 'font-bold'} text-[10px] ${
               isPos ? 'bg-emerald-950/60 border border-emerald-800/50 text-emerald-300' : 'bg-rose-950/60 border border-rose-800/50 text-rose-300'
-            }">
+            }" title="${s.full_name || s.name}${extra ? ' (display only, not in the trend score)' : ''}">
               ${s.name} ${isPos ? '+' : ''}${s.change_pct.toFixed(2)}%
             </span>
           `;
-        });
+        };
+        secRot.sectors.forEach(s => { secHtml += secChip(s, false); });
+        // More sectors (Realty, PSU Bank, Fin Services ...): shown for reading only, not used in the score
+        if (Array.isArray(secRot.more_sectors) && secRot.more_sectors.length > 0) {
+          secHtml += '<span class="text-slate-500 font-semibold uppercase text-[10px] ml-2 mr-1">More:</span>';
+          secRot.more_sectors.forEach(s => { secHtml += secChip(s, true); });
+        }
         secStrip.innerHTML = secHtml;
       }
 
