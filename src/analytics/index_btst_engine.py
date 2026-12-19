@@ -172,9 +172,11 @@ class IndexBTSTEngine:
                 passed_gates.append(f"All-NSE Confluence: {bm_adv} Advances >= {bm_dec} Declines (ADR: {bm_adr}:1)")
             else:
                 is_divergence = True
+                bm_total = (bm_adv or 0) + (bm_dec or 0) + (bm.get("unchanged", 0) or 0)
+                dec_share = f" ({round(100.0 * bm_dec / bm_total, 1)}% of NSE stocks fell)" if bm_total else ""
                 failed_gates.append(
-                    f"BROAD MARKET VETO (DIVERGENCE): {bm_dec} Declines heavily exceed {bm_adv} Advances (ADR: {bm_adr}:1). "
-                    f"Rally is narrow and concentrated in few bluechips while 60% of the market falls. CALLS ARE DISQUALIFIED."
+                    f"BROAD MARKET VETO (DIVERGENCE): {bm_dec} Declines outnumber {bm_adv} Advances (ADR: {bm_adr}:1){dec_share}. "
+                    f"The wider market is not joining the move. CALLS ARE DISQUALIFIED."
                 )
 
         # Final Determination: All Gates Must Pass

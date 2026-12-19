@@ -11,3 +11,14 @@ def test_breadth_endpoint_includes_btst(monkeypatch):
 
     data = TestClient(server.app).get("/api/breadth").json()
     assert data["btst"] == fake
+
+
+def test_broad_market_veto_text_uses_real_share():
+    from finplus_index_breadth.analytics.index_btst_engine import IndexBTSTEngine
+
+    bm = {"broad_market": {"advances": 1420, "declines": 1449, "unchanged": 42, "advance_decline_ratio": 0.98}}
+    out = IndexBTSTEngine.evaluate_btst({}, {}, broad_market=bm)
+    veto = [r for r in out.get("reasons", []) if r.startswith("BROAD MARKET VETO")]
+    assert veto, out.get("reasons")
+    assert "49.8% of NSE stocks fell" in veto[0]
+    assert "60%" not in veto[0] and "heavily" not in veto[0]
