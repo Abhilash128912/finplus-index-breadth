@@ -221,6 +221,9 @@ async def get_breadth_data() -> Dict[str, Any]:
         "nifty": nifty,
         "sensex": sensex,
         "market_regime": regime,
+        # The page polls this every 3 s; without the BTST result it fell back to placeholder
+        # veto text and an empty gate list, wiping what the live socket had shown.
+        "btst": getattr(scheduler, "latest_btst_result", None) or {},
         "last_refresh_error": getattr(scheduler, "last_refresh_error", None),
     }
 
