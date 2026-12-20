@@ -159,6 +159,28 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
   </div>
 
   <script>
+    // ---- Bandwidth saver (Render free plan = 5 GB/month) ----
+    // Live refresh runs at full speed only while the page is visible (or the PiP floater is open)
+    // and during NSE hours (Mon-Fri 09:00-15:40 IST). Outside those hours data barely changes: refresh once a minute.
+    // Hidden tab with no floater: no refreshes at all; it catches up the moment you come back.
+    function nseHoursIST() {
+      const n = new Date(Date.now() + (330 + new Date().getTimezoneOffset()) * 60000);
+      const d = n.getDay(), m = n.getHours() * 60 + n.getMinutes();
+      return d >= 1 && d <= 5 && m >= 540 && m <= 940;
+    }
+    function pipOpen() {
+      return typeof pipWindow !== 'undefined' && pipWindow && !pipWindow.closed;
+    }
+    var __lastPoll = {};
+    function pollDue(key, liveGapMs) {
+      if (document.hidden && !pipOpen()) return false;
+      const gap = nseHoursIST() ? (liveGapMs || 0) : 60000;
+      const now = Date.now();
+      if (now - (__lastPoll[key] || 0) < gap) return false;
+      __lastPoll[key] = now;
+      return true;
+    }
+
     async function update() {
       try {
         const res = await fetch('/api/breadth?_t=' + Date.now(), {
@@ -209,7 +231,10 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       }
     }
     update();
-    setInterval(update, 3000);
+    setInterval(() => { if (pollDue('breadth')) update(); }, 3000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { __lastPoll = {}; update(); pollIndexLive(); }
+    });
 
     function paintIndex(key, q) {
       const px = document.getElementById(key + '-px'), ch = document.getElementById(key + '-chg');
@@ -228,7 +253,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       } catch (e) { /* keep last values */ }
     }
     pollIndexLive();
-    setInterval(pollIndexLive, 2000);
+    setInterval(() => { if (pollDue('index')) pollIndexLive(); }, 2000);
   </script>
 </body>
 </html>

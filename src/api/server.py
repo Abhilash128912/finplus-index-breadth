@@ -39,6 +39,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from finplus_core.utils.logger import get_finplus_logger
@@ -106,6 +107,9 @@ app = FastAPI(
     redoc_url=None,
     lifespan=lifespan,
 )
+
+# Compress API/HTML responses (JSON shrinks ~5-10x): saves Render outbound bandwidth (free plan: 5 GB/month)
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 # CORS configuration
 app.add_middleware(

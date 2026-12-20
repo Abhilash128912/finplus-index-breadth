@@ -605,6 +605,28 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
     let latestData = null;
     let pipWindow = null;
 
+    // ---- Bandwidth saver (Render free plan = 5 GB/month) ----
+    // Live refresh runs at full speed only while the page is visible (or the PiP floater is open)
+    // and during NSE hours (Mon-Fri 09:00-15:40 IST). Outside those hours data barely changes: refresh once a minute.
+    // Hidden tab with no floater: no refreshes at all; it catches up the moment you come back.
+    function nseHoursIST() {
+      const n = new Date(Date.now() + (330 + new Date().getTimezoneOffset()) * 60000);
+      const d = n.getDay(), m = n.getHours() * 60 + n.getMinutes();
+      return d >= 1 && d <= 5 && m >= 540 && m <= 940;
+    }
+    function pipOpen() {
+      return typeof pipWindow !== 'undefined' && pipWindow && !pipWindow.closed;
+    }
+    var __lastPoll = {};
+    function pollDue(key, liveGapMs) {
+      if (document.hidden && !pipOpen()) return false;
+      const gap = nseHoursIST() ? (liveGapMs || 0) : 60000;
+      const now = Date.now();
+      if (now - (__lastPoll[key] || 0) < gap) return false;
+      __lastPoll[key] = now;
+      return true;
+    }
+
     // Dynamic host-aware navbar routing
     const isCloud = window.location.hostname.includes('render.com') || (window.location.hostname !== '127.0.0.1' && window.location.hostname !== 'localhost');
     const scannerLink = document.getElementById('nav-scanner-link');
@@ -613,10 +635,13 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       scannerLink.innerHTML = isCloud ? '<span>🎯 Scanner Cockpit (Cloud) ↗</span>' : '<span>🎯 Scanner Cockpit (:8001) ↗</span>';
     }
 
+    let liveWs = null, wsPaused = false;
     function initWebSocket() {
+      if (wsPaused) return;
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsUrl = `${protocol}//${window.location.host}/ws/live`;
       const ws = new WebSocket(wsUrl);
+      liveWs = ws;
 
       ws.onopen = () => {
         document.getElementById('ws-status').textContent = 'GATEWAY: ONLINE (INDSTOCKS AUTHENTICATED)';
@@ -633,6 +658,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       };
 
       ws.onclose = () => {
+        if (wsPaused) return;   // closed on purpose while the tab is hidden
         document.getElementById('ws-status').textContent = 'GATEWAY: RECONNECTING...';
         document.getElementById('ws-indicator').className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
         setTimeout(initWebSocket, 3000);
@@ -655,9 +681,23 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         console.warn("3-second HTTP poll error:", err);
       }
     }
-    // Guaranteed 3-second price & breadth updates
-    setInterval(pollLiveBreadth, 3000);
+    // 3-second price & breadth updates (15 s while the live socket is already streaming); see pollDue()
+    setInterval(() => {
+      const wsLive = liveWs && liveWs.readyState === 1;
+      if (pollDue('breadth', wsLive ? 15000 : 0)) pollLiveBreadth();
+    }, 3000);
     pollLiveBreadth();
+    // Hidden tab (no floater): close the live socket; visible again: reconnect and refresh at once
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (!pipOpen() && liveWs) { wsPaused = true; try { liveWs.close(); } catch (e) {} }
+      } else {
+        __lastPoll = {};
+        if (wsPaused) { wsPaused = false; initWebSocket(); }
+        pollLiveBreadth();
+        if (typeof pollIndexLive === 'function') pollIndexLive();
+      }
+    });
 
     function updateUI(data) {
       if (!data) return;
@@ -1415,7 +1455,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
     } catch (e) {}
   }
   pollIndexLive();
-  setInterval(pollIndexLive, 2000);
+  setInterval(() => { if (pollDue('index')) pollIndexLive(); }, 2000);
 </script>
 </body>
 </html>
