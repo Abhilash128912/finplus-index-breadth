@@ -90,6 +90,7 @@ async def lifespan(app: FastAPI):
     _main_loop = asyncio.get_running_loop()
     logger.info("Booting FinPlus+ Index Breadth Web Gateway...")
     scheduler._task = asyncio.create_task(scheduler.run_loop())
+    scheduler.regime_log.restore_in_background()
     try:
         yield
     finally:

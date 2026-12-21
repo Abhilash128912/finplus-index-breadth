@@ -62,6 +62,45 @@ class RegimeLog:
                                "dec": (result.get("metrics") or {}).get("broad_market_declines")})
         return True
 
+    def restore_from_journal(self, days: int = 30) -> int:
+        """Refills the log from the Journal's permanent copy (Render's disk is wiped on every restart)."""
+        import requests
+        url = os.getenv("JOURNAL_URL", "https://finplus-trading-journal.onrender.com").rstrip("/") + "/api/archive/regime"
+        rows = requests.get(url, params={"days": days}, timeout=60).json()
+        added = 0
+        with self._lock, self._conn() as c:
+            for x in rows:
+                try:
+                    if (x.get("adv") or 0) + (x.get("dec") or 0) < 1500 or not x.get("nifty") or not x.get("regime"):
+                        continue
+                    t = datetime.datetime.fromisoformat(x["ts"])
+                    ts = t.timestamp()
+                    if c.execute("SELECT 1 FROM regime_log WHERE ts BETWEEN ? AND ?", (ts - 60, ts + 60)).fetchone():
+                        continue
+                    c.execute("INSERT OR IGNORE INTO regime_log VALUES (?, ?, ?, ?, ?)",
+                              (ts, t.astimezone(IST).date().isoformat(), int(x.get("score") or 0), x["regime"], float(x["nifty"])))
+                    added += 1
+                except (KeyError, TypeError, ValueError, AttributeError):
+                    continue
+        return added
+
+    def restore_in_background(self) -> None:
+        """Three tries (the Journal may still be waking up); never blocks or breaks the live cycle."""
+        if not os.getenv("RENDER"):
+            return
+
+        def run() -> None:
+            import time
+            for wait in (0, 60, 180):
+                time.sleep(wait)
+                try:
+                    if self.restore_from_journal():
+                        return
+                except Exception:
+                    pass
+
+        threading.Thread(target=run, daemon=True).start()
+
     def count_today(self) -> int:
         with self._conn() as c:
             return c.execute("SELECT COUNT(*) FROM regime_log WHERE day = ?",

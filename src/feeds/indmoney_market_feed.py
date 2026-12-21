@@ -34,6 +34,8 @@ class INDMoneyMarketFeed:
     QUOTES_ENDPOINT = "/market/quotes/full"
     BATCH_CHUNK_SIZE = 15
     CACHE_TTL_SECONDS = 30.0
+    MAX_QUOTE_AGE_SECONDS = 180.0      # a last good quote may bridge a short broker refusal, never longer
+    RATE_LIMIT_COOLDOWN_SECONDS = 30.0  # after HTTP 429 (too many requests)
 
     def __init__(
         self,
@@ -49,7 +51,7 @@ class INDMoneyMarketFeed:
         self.nifty_map = self._load_json(self.config_dir / "nifty50_scrip_map.json")
         self.sensex_map = self._load_json(self.config_dir / "sensex30_scrip_map.json")
         self._quote_cache: Dict[str, Dict[str, Any]] = {}
-        self._cache_timestamp: float = 0.0
+        self._quote_ts: Dict[str, float] = {}  # when each stock's quote was fetched
         self._broker_cooldown_until: float = 0.0
 
     def _load_json(self, path: Path) -> Dict[str, Any]:
@@ -99,7 +101,11 @@ class INDMoneyMarketFeed:
             if resp.status_code == 200:
                 payload = resp.json()
                 return payload.get("data", {})
-            elif resp.status_code in (401, 403, 429):
+            elif resp.status_code == 429:
+                logger.warning("INDstocks quote returned HTTP 429. Pausing %.0fs.", self.RATE_LIMIT_COOLDOWN_SECONDS)
+                self._broker_cooldown_until = now + self.RATE_LIMIT_COOLDOWN_SECONDS
+                return {}
+            elif resp.status_code in (401, 403):
                 logger.warning(
                     "INDstocks quote returned HTTP %s. Setting 120s cooldown.",
                     resp.status_code
@@ -117,6 +123,13 @@ class INDMoneyMarketFeed:
     VWAP_REFRESH_SECONDS = 300.0
     _vwap_cache: Dict[str, float] = {}
     _vwap_ts: float = 0.0
+    _vwap_day: str = ""
+
+    @staticmethod
+    def _candles_possible(now: Optional[datetime.datetime] = None) -> bool:
+        """Today's candles exist only on weekdays from 09:16 IST; asking earlier just burns the broker's limit."""
+        now = now or datetime.datetime.now(tz=IST)
+        return now.weekday() < 5 and now.time() >= datetime.time(9, 16)
 
     def refresh_vwaps(self, scrips: List[str]) -> None:
         """Real day VWAP per stock from today's 5-minute broker candles: sum(typical x volume) / sum(volume).
@@ -139,6 +152,9 @@ class INDMoneyMarketFeed:
                                     params=dict(params_base, **{"scrip-codes": ",".join(chunk)}), timeout=8)
             except requests.RequestException:
                 continue
+            if resp.status_code == 429:
+                logger.warning("VWAP refresh stopped early: broker says too many requests")
+                break
             if resp.status_code != 200:
                 continue
             data = (resp.json() or {}).get("data") or {}
@@ -152,7 +168,11 @@ class INDMoneyMarketFeed:
                     fresh[code] = round(pv / vol, 2)
             time.sleep(0.3)
         if fresh:
-            INDMoneyMarketFeed._vwap_cache = fresh
+            # A partly failed refresh keeps the other stocks' earlier VWAP from the same day
+            day = day_start.date().isoformat()
+            old = INDMoneyMarketFeed._vwap_cache if INDMoneyMarketFeed._vwap_day == day else {}
+            INDMoneyMarketFeed._vwap_cache = {**old, **fresh}
+            INDMoneyMarketFeed._vwap_day = day
             INDMoneyMarketFeed._vwap_ts = now
             logger.info("Real VWAP refreshed for %d stocks", len(fresh))
 
@@ -171,28 +191,31 @@ class INDMoneyMarketFeed:
         all_scrips = list(scrip_to_sym.keys())
 
         now = time.time()
-        # Invalidate cache if expired
-        if now - self._cache_timestamp > self.CACHE_TTL_SECONDS:
-            self._quote_cache.clear()
+        # Each stock's quote has its own age. (One shared timestamp was renewed by every attempt, even a
+        # failed one, so a single missing stock froze all the other prices.)
+        needed_scrips = [c for c in all_scrips if now - self._quote_ts.get(c, 0.0) > self.CACHE_TTL_SECONDS]
 
-        # Determine which scrip codes need to be fetched from network
-        needed_scrips = [scrip for scrip in all_scrips if scrip not in self._quote_cache]
+        for i in range(0, len(needed_scrips), self.BATCH_CHUNK_SIZE):
+            chunk_data = self._fetch_quote_chunk(needed_scrips[i : i + self.BATCH_CHUNK_SIZE])
+            got_at = time.time()
+            for code, quote in (chunk_data or {}).items():
+                if quote:
+                    self._quote_cache[code] = quote
+                    self._quote_ts[code] = got_at
+            # Polite pacing between chunks to prevent burst rate limiting
+            if i + self.BATCH_CHUNK_SIZE < len(needed_scrips):
+                time.sleep(0.15)
 
-        if needed_scrips:
-            for i in range(0, len(needed_scrips), self.BATCH_CHUNK_SIZE):
-                chunk = needed_scrips[i : i + self.BATCH_CHUNK_SIZE]
-                chunk_data = self._fetch_quote_chunk(chunk)
-                self._quote_cache.update(chunk_data)
-                self._cache_timestamp = time.time()
-                # Polite pacing between chunks to prevent burst rate limiting
-                if i + self.BATCH_CHUNK_SIZE < len(needed_scrips):
-                    time.sleep(0.15)
+        # Too old to trust: leave the stock out instead of showing a frozen price
+        for code in all_scrips:
+            if code in self._quote_cache and time.time() - self._quote_ts.get(code, 0.0) > self.MAX_QUOTE_AGE_SECONDS:
+                self._quote_cache.pop(code, None)
 
         try:
             # VWAP needs ~10 broker calls every 5 minutes: do it in the background, never inside the 5-second cycle
             _scr = sorted(set(v["scrip_code"] for m in (self.nifty_map, self.sensex_map) for v in m.values()))
             _now = time.time()
-            if not getattr(INDMoneyMarketFeed, "_vwap_running", False) \
+            if self._candles_possible() and not getattr(INDMoneyMarketFeed, "_vwap_running", False) \
                     and _now - getattr(INDMoneyMarketFeed, "_vwap_try_ts", 0.0) >= 60.0 and (
                     _now - INDMoneyMarketFeed._vwap_ts >= self.VWAP_REFRESH_SECONDS or not INDMoneyMarketFeed._vwap_cache):
                 INDMoneyMarketFeed._vwap_running = True

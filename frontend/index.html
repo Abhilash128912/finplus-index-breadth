@@ -200,6 +200,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         </h2>
         <p class="text-xs text-slate-300 mt-1 max-w-5xl leading-relaxed" id="trend-description">Connecting…</p>
         <p class="text-[11px] text-slate-400 mt-1 max-w-5xl leading-relaxed mono" id="trend-extras"></p>
+        <p class="text-[11px] text-slate-400 mt-1 max-w-5xl leading-relaxed" id="trend-track"></p>
       </div>
 
       <!-- Sectoral Leadership Ribbon -->
@@ -1454,6 +1455,19 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       ch.style.color = up ? '#10b981' : '#f43f5e';
     } catch (e) {}
   }
+  // How often each trend call was right 30 minutes later (refreshed every 30 min)
+  async function loadTrackRecord() {
+    try {
+      const r = await fetch('/api/regime/scorecard?days=30', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+      const rows = (await r.json()).by_regime || [];
+      const names = [['STRONG_UPTREND', 'Strong Up'], ['UPTREND', 'Up'], ['CHOPPY', 'Choppy'], ['CHOPPY_DIVERGENT', 'Mixed'], ['DOWNTREND', 'Down'], ['STRONG_DOWNTREND', 'Strong Down']];
+      const parts = names.map(([k, n]) => { const x = rows.find(y => y.regime === k); return x && x.calls >= 20 ? `${n} ${Math.round(x.right_pct)}%` : null; }).filter(Boolean);
+      const el = document.getElementById('trend-track');
+      if (el) el.textContent = parts.length ? `Track record, last 30 days (Nifty went the called way 30 min later; Choppy = stayed within 0.15%): ${parts.join(' · ')}. About 50% is no better than a coin toss for Up/Down calls.` : '';
+    } catch (e) { /* keep last text */ }
+  }
+  loadTrackRecord();
+  setInterval(() => { if (!document.hidden) loadTrackRecord(); }, 1800000);
   pollIndexLive();
   setInterval(() => { if (pollDue('index')) pollIndexLive(); }, 2000);
 </script>

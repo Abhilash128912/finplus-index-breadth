@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased] - 2026-12-15
+## [Unreleased] - 2026-12-21
+### Fixed
+- Nifty 50 / Sensex 30 stock prices could freeze and the count drop to 45 or 30 of 50: every failed broker call renewed the shared cache time, so good quotes never refreshed. Each stock now has its own age; a last good price bridges at most 3 minutes.
+- Day-VWAP candles are no longer requested before 09:16 or on weekends (10 wasted broker calls every minute); a partly failed refresh keeps the rest of the day's VWAPs.
+### Added
+- Track record line under the trend call; the log is refilled from the Journal after each restart. Scores and signals unchanged.
+
+## [Unreleased] - 2026-12-15
+
 - New look: the same warm dark "ledger" theme as the Crestora Desk (IBM Plex fonts, one brass accent, green/red only for gain/loss). Colours and fonts only; no logic changed.
 ### Changed (fresh start)
 - Phone messages: direct posts to ntfy.sh and Pushover from this app are dropped (alert guard). Only the Trading Journal messages the phone, and it passes only Swing messages and its own Commodities, BTST and Swing trade alerts. Set PHONE_ALERTS_FROM_APP=1 to switch the guard off.
