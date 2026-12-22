@@ -22,3 +22,13 @@ def test_broad_market_veto_text_uses_real_share():
     assert veto, out.get("reasons")
     assert "49.8% of NSE stocks fell" in veto[0]
     assert "60%" not in veto[0] and "heavily" not in veto[0]
+
+
+def test_wabi_gate_text_shows_sign_once():
+    """A negative WABI must read '-0.41', not the confusing '+-0.41'."""
+    from finplus_index_breadth.analytics.index_btst_engine import IndexBTSTEngine
+
+    out = IndexBTSTEngine.evaluate_btst({"wabi_score": -0.411}, {})
+    gate = [r for r in out.get("reasons", []) if r.startswith("Nifty WABI")]
+    assert gate, out.get("reasons")
+    assert "(-0.41)" in gate[0] and "+-" not in gate[0]

@@ -133,9 +133,9 @@ class IndexBTSTEngine:
 
         # Gate 1: WABI (Weight-Adjusted Breadth Index)
         if nifty_wabi >= cls.WABI_THRESHOLD:
-            passed_gates.append(f"Nifty WABI (+{nifty_wabi:.2f}) meets institutional threshold (+{cls.WABI_THRESHOLD:.2f})")
+            passed_gates.append(f"Nifty WABI ({nifty_wabi:+.2f}) meets institutional threshold (+{cls.WABI_THRESHOLD:.2f})")
         else:
-            failed_gates.append(f"Nifty WABI (+{nifty_wabi:.2f}) is below +{cls.WABI_THRESHOLD:.2f}")
+            failed_gates.append(f"Nifty WABI ({nifty_wabi:+.2f}) is below +{cls.WABI_THRESHOLD:.2f}")
 
         # Gate 2: Raw Breadth %
         if nifty_breadth_pct >= cls.BREADTH_PCT_THRESHOLD:
