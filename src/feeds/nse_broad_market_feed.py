@@ -544,6 +544,85 @@ class NSEBroadMarketFeed:
                                   "unchanged": counts.get("Unchange", 0), "fetched_at": now}
         return self._exchange_breadth
 
+    # --- Backup source: INDmoney quotes for every NSE main-board stock --------------------------------------
+    # NSE's website sometimes refuses the Render server outright (HTTP 403 on every call). The same
+    # advances/declines/unchanged count is then taken from the broker: live price vs previous close for all
+    # NSE EQ-series stocks (ETFs left out), 200 stocks per call (the broker allows up to 1000).
+    INDMONEY_BASE = "https://api.indstocks.com"
+    INDMONEY_UNIVERSE_SECONDS = 12 * 3600.0
+    INDMONEY_BREADTH_CHUNK = 200
+    INDMONEY_MIN_STOCKS = 1000  # fewer priced stocks than this is not a believable exchange-wide count
+
+    def _indmoney_headers(self) -> Dict[str, str]:
+        if self.auth_client is None:
+            from finplus_core.auth import INDMoneyAuthClient
+            self.auth_client = INDMoneyAuthClient(auth_role="client")
+        return self.auth_client.get_auth_headers()
+
+    @staticmethod
+    def _parse_indmoney_equities(text: str) -> List[str]:
+        """Scrip codes (NSE_<id>) of NSE EQ-series stocks from the broker's instrument CSV, ETFs left out."""
+        import csv
+        import io
+        seen, out = set(), []
+        for row in csv.DictReader(io.StringIO(text or "")):
+            row = {(k or "").strip(): (v or "").strip() for k, v in row.items()}
+            if row.get("EXCH") != "NSE" or row.get("SEGMENT") != "E" or row.get("SERIES") != "EQ":
+                continue
+            sym, sid = row.get("TRADING_SYMBOL", "").upper(), row.get("SECURITY_ID", "")
+            name = (row.get("SYMBOL_NAME") or row.get("INSTRUMENT_NAME") or sym).upper()
+            if not sym or not sid or sym in seen or sym.endswith("BEES") or "ETF" in sym or "ETF" in name:
+                continue
+            seen.add(sym)
+            out.append(f"NSE_{sid}")
+        return out
+
+    def _indmoney_universe(self, headers: Dict[str, str]) -> List[str]:
+        now = time.time()
+        cached = self.__dict__.get("_im_universe")
+        if cached and now - cached[0] < self.INDMONEY_UNIVERSE_SECONDS:
+            return cached[1]
+        r = requests.get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "equity"},
+                         headers=headers, timeout=60)
+        codes = self._parse_indmoney_equities(r.text) if r.status_code == 200 else []
+        if codes:
+            self._im_universe = (now, codes)
+            return codes
+        return cached[1] if cached else []
+
+    def _fetch_indmoney_breadth(self) -> Optional[Dict[str, Any]]:
+        """Exchange-wide advances/declines/unchanged from broker quotes, or None if not believable."""
+        try:
+            headers = self._indmoney_headers()
+            codes = self._indmoney_universe(headers)
+            adv = dec = unc = 0
+            for i in range(0, len(codes), self.INDMONEY_BREADTH_CHUNK):
+                chunk = codes[i:i + self.INDMONEY_BREADTH_CHUNK]
+                r = requests.get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(chunk)}",
+                                 headers=headers, timeout=6)
+                if r.status_code != 200:
+                    raise RuntimeError(f"quotes HTTP {r.status_code}")
+                for q in ((r.json() or {}).get("data") or {}).values():
+                    try:
+                        lp, pc = float(q.get("live_price") or 0), float(q.get("prev_close") or 0)
+                    except (TypeError, ValueError, AttributeError):
+                        continue
+                    if lp <= 0 or pc <= 0:
+                        continue
+                    if lp > pc:
+                        adv += 1
+                    elif lp < pc:
+                        dec += 1
+                    else:
+                        unc += 1
+                time.sleep(0.2)
+        except Exception as exc:
+            logger.warning("INDmoney backup breadth failed: %s", exc)
+            return None
+        if adv + dec + unc < self.INDMONEY_MIN_STOCKS:
+            return None
+        return {"advances": adv, "declines": dec, "unchanged": unc, "fetched_at": time.time()}
+
     def fetch_broad_market_breadth(self) -> Dict[str, Any]:
         """
         Fetches official broad market breadth across ALL active equities on the NSE exchange.
@@ -680,6 +759,11 @@ class NSEBroadMarketFeed:
         # Exchange-wide (~2,900 main-board equities) from NSE live analysis; pre-open list before 09:15
         exch = self._in_background("exchange", self._fetch_exchange_breadth, 45)
         universe_name = "All NSE main-board equities (EQ/BE/BZ, ETFs excluded)"
+        if not exch and is_regular_nse_market_open():
+            # NSE refused: same exchange-wide count from broker quotes (refreshed in the background every 60 s)
+            exch = self._in_background("indmoney_breadth", self._fetch_indmoney_breadth, 60)
+            if exch:
+                universe_name = "All NSE main-board equities (EQ, ETFs excluded) - via INDmoney, NSE site unavailable"
         if exch:
             full_adv, full_dec, full_unc = exch["advances"], exch["declines"], exch["unchanged"]
         elif (raw_all_stocks.get("advances") is not None and not is_market_live
