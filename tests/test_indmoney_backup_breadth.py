@@ -113,3 +113,48 @@ def test_parse_documented_three_column_index_file():
     text = "EXCH,SEGMENT,SECURITY_ID\nNSE,NIFTY 50,40000001\nNSE,NIFTY IT,40000004\nNSE,NIFTY PSU BANK,40000020\nBSE,BSE Focused IT,40000129\n"
     got = NSEBroadMarketFeed._parse_indmoney_indices(text)
     assert got == {"NIFTY IT": "NIDX_40000004", "NIFTY PSU BANK": "NIDX_40000020"}
+
+
+FNO_CSV = (
+    "EXCH,SEGMENT,SECURITY_ID,INSTRUMENT_NAME,TRADING_SYMBOL,EXPIRY_DATE,STRIKE_PRICE,OPTION_TYPE\n"
+    "NSE,D,11,OPTIDX,NIFTY-Dec2026-25000-CE,12/29/2099 14:30,25000,CE\n"
+    "NSE,D,12,OPTIDX,NIFTY-Dec2026-25000-PE,12/29/2099 14:30,25000,PE\n"
+    "NSE,D,13,OPTIDX,NIFTY-Jan2100-25000-CE,01/05/2100 14:30,25000,CE\n"
+    "NSE,D,14,OPTIDX,NIFTYNXT50-Dec2026-70000-CE,12/29/2099 14:30,70000,CE\n"
+    "NSE,D,15,FUTIDX,NIFTY-Dec2026-FUT,12/29/2099 14:30,0,XX\n"
+    "BSE,D,16,OPTIDX,SENSEX-Dec2026-80000-PE,12/29/2099 14:30,80000,PE\n"
+)
+
+
+def test_parse_nifty_options_only():
+    rows = NSEBroadMarketFeed._parse_nifty_options(FNO_CSV.splitlines())
+    assert sorted(r["code"] for r in rows) == ["NFO_11", "NFO_12", "NFO_13"]
+
+
+def test_backup_pcr_uses_nearest_expiry(monkeypatch):
+    f = NSEBroadMarketFeed()
+    f.auth_client = _Auth()
+    monkeypatch.setattr(NSEBroadMarketFeed, "INDMONEY_MIN_CHAIN_CONTRACTS", 2)
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    asked = []
+
+    def get(url, params=None, headers=None, timeout=None):
+        if url.endswith("/market/instruments"):
+            return _R(200, FNO_CSV)
+        asked.append(url)
+        return _R(200, payload={"data": {"NFO_11": {"open_interest": 1000}, "NFO_12": {"open_interest": 1250},
+                                         "NFO_13": {"open_interest": 99999}}})
+    monkeypatch.setattr(mod.requests, "get", get)
+    got = f._fetch_indmoney_chain_pcr()
+    assert got["pcr"] == 1.25 and got["expiry"] == "29-Dec-2099"
+    assert got["ce_oi_change"] is None and "NFO_13" not in asked[0]
+
+
+def test_backup_pcr_needs_enough_contracts(monkeypatch):
+    f = NSEBroadMarketFeed()
+    f.auth_client = _Auth()
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    monkeypatch.setattr(mod.requests, "get", lambda url, params=None, headers=None, timeout=None:
+                        _R(200, FNO_CSV) if url.endswith("/market/instruments")
+                        else _R(200, payload={"data": {"NFO_11": {"open_interest": 10}, "NFO_12": {"open_interest": 20}}}))
+    assert f._fetch_indmoney_chain_pcr() is None  # 2 contracts < 40

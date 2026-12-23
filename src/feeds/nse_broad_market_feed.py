@@ -704,6 +704,84 @@ class NSEBroadMarketFeed:
                          "percentChange": round((lp - pc) / pc * 100.0, 2), "source": "INDmoney"})
         return rows or None
 
+    # Nifty put-call ratio from the broker when NSE's option chain is refused: total put OI / total call OI of
+    # the nearest Nifty expiry (all strikes), the same figure NSE's option chain gives. The broker does not
+    # give today's change in OI, so the OI-change part stays out of the score.
+    INDMONEY_MIN_CHAIN_CONTRACTS = 40
+
+    @staticmethod
+    def _parse_nifty_options(text_lines) -> List[Dict[str, Any]]:
+        """Nifty index options (NSE) from the broker's F&O instrument CSV: expiry, type, scrip code."""
+        import csv
+        out = []
+        for r in csv.DictReader(text_lines):
+            opt = (r.get("OPTION_TYPE") or "").strip().upper()
+            if opt not in ("CE", "PE") or (r.get("EXCH") or "").strip().upper() != "NSE":
+                continue
+            ts = (r.get("TRADING_SYMBOL") or "").strip().upper()
+            ticker = ts.split("-")[0].strip() if "-" in ts else ts.split(" ")[0].strip()
+            if ticker != "NIFTY":
+                continue
+            try:
+                exp = datetime.datetime.strptime((r.get("EXPIRY_DATE") or "").strip().split(" ")[0], "%m/%d/%Y").date()
+            except ValueError:
+                continue
+            sid = (r.get("SECURITY_ID") or "").strip()
+            if sid:
+                out.append({"expiry": exp, "type": opt, "code": f"NFO_{sid}"})
+        return out
+
+    def _indmoney_nifty_options(self, headers: Dict[str, str]) -> List[Dict[str, Any]]:
+        now = time.time()
+        cached = self.__dict__.get("_im_nifty_opts")
+        if cached and now - cached[0] < self.INDMONEY_UNIVERSE_SECONDS:
+            return cached[1]
+        r = requests.get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "fno"},
+                         headers=headers, timeout=90)
+        rows = self._parse_nifty_options(r.text.splitlines()) if r.status_code == 200 else []
+        if rows:
+            self._im_nifty_opts = (now, rows)
+            return rows
+        return cached[1] if cached else []
+
+    def _fetch_indmoney_chain_pcr(self) -> Optional[Dict[str, Any]]:
+        try:
+            headers = self._indmoney_headers()
+            opts = self._indmoney_nifty_options(headers)
+            today = datetime.datetime.now(tz=IST).date()
+            exp = min((o["expiry"] for o in opts if o["expiry"] >= today), default=None)
+            if exp is None:
+                return None
+            legs = [o for o in opts if o["expiry"] == exp]
+            ce_oi = pe_oi = 0.0
+            priced = 0
+            for i in range(0, len(legs), self.INDMONEY_BREADTH_CHUNK):
+                chunk = legs[i:i + self.INDMONEY_BREADTH_CHUNK]
+                r = requests.get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(o['code'] for o in chunk)}",
+                                 headers=headers, timeout=6)
+                if r.status_code != 200:
+                    raise RuntimeError(f"quotes HTTP {r.status_code}")
+                data = (r.json() or {}).get("data") or {}
+                for o in chunk:
+                    try:
+                        oi = float((data.get(o["code"]) or {}).get("open_interest") or 0)
+                    except (TypeError, ValueError, AttributeError):
+                        continue
+                    if oi > 0:
+                        priced += 1
+                        if o["type"] == "CE":
+                            ce_oi += oi
+                        else:
+                            pe_oi += oi
+                time.sleep(0.2)
+        except Exception as exc:
+            logger.warning("INDmoney backup PCR failed: %s", exc)
+            return None
+        if priced < self.INDMONEY_MIN_CHAIN_CONTRACTS or ce_oi <= 0 or pe_oi <= 0:
+            return None
+        return {"expiry": exp.strftime("%d-%b-%Y"), "pcr": round(pe_oi / ce_oi, 2),
+                "ce_oi_change": None, "pe_oi_change": None}
+
     def fetch_broad_market_breadth(self) -> Dict[str, Any]:
         """
         Fetches official broad market breadth across ALL active equities on the NSE exchange.
@@ -784,6 +862,11 @@ class NSEBroadMarketFeed:
         # 5b. Nifty current-expiry option chain PCR (preferred over NSE's all-expiry snapshot figure)
         chain_pcr = self._in_background("chain", self._fetch_nifty_chain_pcr, 60)
         pcr_source = "NIFTY_CHAIN" if chain_pcr else ("NSE_SNAPSHOT_ALL_EXPIRIES" if pcr_val is not None else None)
+        if not chain_pcr and pcr_val is None:
+            # NSE refused both: nearest-expiry Nifty PCR from broker open interest (background, every 60 s)
+            chain_pcr = self._in_background("indmoney_chain", self._fetch_indmoney_chain_pcr, 60)
+            if chain_pcr:
+                pcr_source = "NIFTY_CHAIN_INDMONEY"
         if chain_pcr:
             pcr_val = chain_pcr["pcr"]
 
