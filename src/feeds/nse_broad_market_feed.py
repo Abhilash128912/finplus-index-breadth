@@ -670,7 +670,7 @@ class NSEBroadMarketFeed:
                              headers=headers, timeout=30)
             if r.status_code == 200:
                 found = self._parse_indmoney_indices(r.text)
-                codes.update({k: v for k, v in found.items() if k not in self.INDMONEY_INDEX_CODES})
+                codes.update(found)  # the broker's own index list wins over the built-in codes
         except Exception as exc:
             logger.info("INDmoney index list unavailable: %s", exc)
         self._im_index_codes = (now, codes)
