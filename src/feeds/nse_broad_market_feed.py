@@ -390,7 +390,20 @@ class NSEBroadMarketFeed:
         r = self.session.get(url, headers=self.HEADERS, timeout=timeout)
         if r.status_code in (401, 403) and self._reprime_after_block():
             r = self.session.get(url, headers=self.HEADERS, timeout=timeout)
+        self._note_nse_status(url, r)
         return r
+
+    def _note_nse_status(self, url: str, r: Any) -> None:
+        """Last HTTP answer per NSE endpoint (shown in /api/breadth as nse_http) so a blocked feed is easy to spot."""
+        try:
+            path = url.replace(self.BASE_URL, "").split("?")[0] or "/"
+            info = str(r.status_code)
+            ctype = str((getattr(r, "headers", None) or {}).get("Content-Type", ""))
+            if r.status_code == 200 and "json" not in ctype:
+                info += f" ({ctype.split(';')[0] or 'no content-type'})"
+            self.__dict__.setdefault("nse_http", {})[path] = f"{info} at {time.strftime('%H:%M:%S')}"
+        except Exception:
+            pass
 
     def _nse_fetch_into_cache(self, url: str, timeout: float = 4.0) -> "NSEBroadMarketFeed._Cached":
         cache = self.__dict__.setdefault("_nse_cache", {})
@@ -867,6 +880,7 @@ class NSEBroadMarketFeed:
             "data_status": data_status,
             "tick_age": round(primary_tick_age, 1) if primary_tick_age < 900 else None,
             "last_errors": dict(self.last_errors),
+            "nse_http": dict(self.__dict__.get("nse_http", {})),
             # When the data was in hand (end of collection), so a slow cycle is not mistaken for stale data
             "fetch_time": time.time(),
             "market_status": market_state.get("marketStatus", "Open"),
