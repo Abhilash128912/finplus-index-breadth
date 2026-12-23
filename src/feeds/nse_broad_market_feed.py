@@ -623,6 +623,85 @@ class NSEBroadMarketFeed:
             return None
         return {"advances": adv, "declines": dec, "unchanged": unc, "fetched_at": time.time()}
 
+    # India VIX and sector indices from the broker when NSE's allIndices is refused. Rows are shaped like NSE's
+    # allIndices rows (index, last, variation, percentChange), so VIX and the sector strip are read unchanged.
+    INDMONEY_INDEX_CODES = {"INDIA VIX": "NIDX_40000107", "NIFTY BANK": "NIDX_40000003"}
+    BACKUP_INDEX_NAMES = (
+        "INDIA VIX", "NIFTY BANK", "NIFTY IT", "NIFTY AUTO", "NIFTY PHARMA", "NIFTY FMCG", "NIFTY METAL",
+        "NIFTY ENERGY", "NIFTY FINANCIAL SERVICES", "NIFTY PRIVATE BANK", "NIFTY PSU BANK", "NIFTY REALTY",
+        "NIFTY OIL & GAS", "NIFTY HEALTHCARE INDEX", "NIFTY CONSUMER DURABLES", "NIFTY MEDIA",
+        "NIFTY INDIA DEFENCE", "NIFTY PSE",
+    )
+
+    @staticmethod
+    def _norm_index_name(name: str) -> str:
+        return "".join(ch for ch in str(name or "").upper() if ch.isalnum())
+
+    @classmethod
+    def _parse_indmoney_indices(cls, text: str) -> Dict[str, str]:
+        """NSE index name -> scrip code (NIDX_<id>) from the broker's index instrument CSV, matched by name."""
+        import csv
+        import io
+        want = {cls._norm_index_name(n): n for n in cls.BACKUP_INDEX_NAMES}
+        want.update({cls._norm_index_name(n.replace(" INDEX", "")): n for n in cls.BACKUP_INDEX_NAMES if n.endswith(" INDEX")})
+        out: Dict[str, str] = {}
+        for row in csv.DictReader(io.StringIO(text or "")):
+            row = {(k or "").strip(): (v or "").strip() for k, v in row.items()}
+            sid = row.get("SECURITY_ID", "")
+            if not sid or (row.get("EXCH") and row.get("EXCH") != "NSE"):
+                continue
+            for col in ("TRADING_SYMBOL", "SYMBOL_NAME", "INSTRUMENT_NAME", "CUSTOM_SYMBOL"):
+                full = want.get(cls._norm_index_name(row.get(col, "")))
+                if full and full not in out:
+                    out[full] = f"NIDX_{sid}"
+                    break
+        return out
+
+    def _indmoney_index_codes(self, headers: Dict[str, str]) -> Dict[str, str]:
+        now = time.time()
+        cached = self.__dict__.get("_im_index_codes")
+        if cached and now - cached[0] < self.INDMONEY_UNIVERSE_SECONDS:
+            return cached[1]
+        codes = dict(self.INDMONEY_INDEX_CODES)
+        try:
+            r = requests.get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "index"},
+                             headers=headers, timeout=30)
+            if r.status_code == 200:
+                found = self._parse_indmoney_indices(r.text)
+                codes.update({k: v for k, v in found.items() if k not in self.INDMONEY_INDEX_CODES})
+        except Exception as exc:
+            logger.info("INDmoney index list unavailable: %s", exc)
+        self._im_index_codes = (now, codes)
+        return codes
+
+    def _fetch_indmoney_indices(self) -> Optional[List[Dict[str, Any]]]:
+        """allIndices-style rows for India VIX and the sector indices, from broker quotes."""
+        try:
+            headers = self._indmoney_headers()
+            codes = self._indmoney_index_codes(headers)
+            r = requests.get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(codes.values())}",
+                             headers=headers, timeout=6)
+            if r.status_code != 200:
+                return None
+            data = (r.json() or {}).get("data") or {}
+        except Exception as exc:
+            logger.warning("INDmoney backup indices failed: %s", exc)
+            return None
+        rows = []
+        for name, code in codes.items():
+            q = data.get(code) or {}
+            try:
+                lp, pc = float(q.get("live_price") or 0), float(q.get("prev_close") or 0)
+            except (TypeError, ValueError):
+                continue
+            if lp <= 0 or pc <= 0:
+                continue
+            if name == "INDIA VIX" and not (5.0 <= lp <= 90.0):
+                continue  # not a believable VIX: wrong instrument, leave VIX out
+            rows.append({"index": name, "last": lp, "previousClose": pc, "variation": round(lp - pc, 2),
+                         "percentChange": round((lp - pc) / pc * 100.0, 2), "source": "INDmoney"})
+        return rows or None
+
     def fetch_broad_market_breadth(self) -> Dict[str, Any]:
         """
         Fetches official broad market breadth across ALL active equities on the NSE exchange.
@@ -733,6 +812,12 @@ class NSEBroadMarketFeed:
             logger.warning("Failed to fetch NSE Nifty futures: %s", exc)
 
         # Index lookup map
+        if not raw_indices:
+            # NSE refused allIndices: India VIX and sector indices from broker quotes (background, every 30 s)
+            raw_indices = self._in_background("indmoney_indices", self._fetch_indmoney_indices, 30) or []
+            self.vix_sectors_source = "INDmoney (NSE site unavailable)" if raw_indices else None
+        else:
+            self.vix_sectors_source = "NSE"
         idx_map = {x.get("index"): x for x in raw_indices}
         nifty_500 = idx_map.get("NIFTY 500", {})
         nifty_50 = idx_map.get("NIFTY 50", {})
@@ -965,6 +1050,7 @@ class NSEBroadMarketFeed:
             "tick_age": round(primary_tick_age, 1) if primary_tick_age < 900 else None,
             "last_errors": dict(self.last_errors),
             "nse_http": dict(self.__dict__.get("nse_http", {})),
+            "vix_sectors_source": self.__dict__.get("vix_sectors_source"),
             # When the data was in hand (end of collection), so a slow cycle is not mistaken for stale data
             "fetch_time": time.time(),
             "market_status": market_state.get("marketStatus", "Open"),

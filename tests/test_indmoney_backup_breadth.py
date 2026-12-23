@@ -63,3 +63,47 @@ def test_too_few_priced_stocks_is_not_used(monkeypatch):
 def test_broker_error_returns_none(monkeypatch):
     f = _feed(monkeypatch, lambda url: _R(429))
     assert f._fetch_indmoney_breadth() is None
+
+
+IDX_CSV = (
+    "EXCH,SEGMENT,SECURITY_ID,TRADING_SYMBOL,SYMBOL_NAME\n"
+    "NSE,I,40000002,NIFTY IT,Nifty IT\n"
+    "NSE,I,40000050,NIFTY HEALTHCARE,Nifty Healthcare\n"
+    "NSE,I,40000099,NIFTY 50,Nifty 50\n"
+    "BSE,I,1,BANKEX,BSE Bankex\n"
+)
+
+
+def test_parse_index_list_matches_names():
+    got = NSEBroadMarketFeed._parse_indmoney_indices(IDX_CSV)
+    assert got["NIFTY IT"] == "NIDX_40000002"
+    assert got["NIFTY HEALTHCARE INDEX"] == "NIDX_40000050"
+    assert "NIFTY 50" not in got
+
+
+def test_backup_indices_rows_and_vix_sanity(monkeypatch):
+    f = NSEBroadMarketFeed()
+    f.auth_client = _Auth()
+
+    def get(url, params=None, headers=None, timeout=None):
+        if url.endswith("/market/instruments"):
+            return _R(200, IDX_CSV)
+        return _R(200, payload={"data": {
+            "NIDX_40000107": {"live_price": 14.5, "prev_close": 14.0},
+            "NIDX_40000003": {"live_price": 50500, "prev_close": 50000},
+            "NIDX_40000002": {"live_price": 0, "prev_close": 40000},
+        }})
+    monkeypatch.setattr(mod.requests, "get", get)
+    rows = {r["index"]: r for r in f._fetch_indmoney_indices()}
+    assert rows["INDIA VIX"]["last"] == 14.5 and rows["INDIA VIX"]["percentChange"] == 3.57
+    assert rows["NIFTY BANK"]["percentChange"] == 1.0
+    assert "NIFTY IT" not in rows  # no price -> left out
+
+
+def test_unbelievable_vix_is_dropped(monkeypatch):
+    f = NSEBroadMarketFeed()
+    f.auth_client = _Auth()
+    monkeypatch.setattr(mod.requests, "get", lambda url, params=None, headers=None, timeout=None:
+                        _R(404) if url.endswith("/market/instruments")
+                        else _R(200, payload={"data": {"NIDX_40000107": {"live_price": 25000, "prev_close": 24900}}}))
+    assert f._fetch_indmoney_indices() is None
