@@ -650,7 +650,9 @@ class NSEBroadMarketFeed:
             sid = row.get("SECURITY_ID", "")
             if not sid or (row.get("EXCH") and row.get("EXCH") != "NSE"):
                 continue
-            for col in ("TRADING_SYMBOL", "SYMBOL_NAME", "INSTRUMENT_NAME", "CUSTOM_SYMBOL"):
+            # INDstocks docs: the index file has 3 columns (EXCH, SEGMENT, SECURITY_ID) and SEGMENT holds the
+            # index name, e.g. "NSE,NIFTY IT,40000004"
+            for col in ("SEGMENT", "TRADING_SYMBOL", "SYMBOL_NAME", "INSTRUMENT_NAME", "CUSTOM_SYMBOL"):
                 full = want.get(cls._norm_index_name(row.get(col, "")))
                 if full and full not in out:
                     out[full] = f"NIDX_{sid}"

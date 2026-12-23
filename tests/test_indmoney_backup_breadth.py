@@ -107,3 +107,9 @@ def test_unbelievable_vix_is_dropped(monkeypatch):
                         _R(404) if url.endswith("/market/instruments")
                         else _R(200, payload={"data": {"NIDX_40000107": {"live_price": 25000, "prev_close": 24900}}}))
     assert f._fetch_indmoney_indices() is None
+
+
+def test_parse_documented_three_column_index_file():
+    text = "EXCH,SEGMENT,SECURITY_ID\nNSE,NIFTY 50,40000001\nNSE,NIFTY IT,40000004\nNSE,NIFTY PSU BANK,40000020\nBSE,BSE Focused IT,40000129\n"
+    got = NSEBroadMarketFeed._parse_indmoney_indices(text)
+    assert got == {"NIFTY IT": "NIDX_40000004", "NIFTY PSU BANK": "NIDX_40000020"}
