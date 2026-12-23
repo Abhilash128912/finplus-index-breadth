@@ -937,7 +937,16 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       const vixInfo = (data.broad_market && data.broad_market.vix) ? data.broad_market.vix : {};
       const derivInfo = (data.broad_market && data.broad_market.derivatives) ? data.broad_market.derivatives : {};
 
-      if (vixInfo.value !== undefined) {
+      if (vixInfo.value === null) {
+        // VIX not received (e.g. NSE site unavailable): say so instead of showing 0.00 / Low Vol
+        const vv = document.getElementById('vix-value'), vc = document.getElementById('vix-change');
+        const vp = document.getElementById('vix-pill'), vb = document.getElementById('vix-badge'), vi = document.getElementById('vix-interpretation');
+        if (vv) vv.textContent = 'N/A';
+        if (vc) { vc.textContent = ''; }
+        if (vp) vp.textContent = 'Not available';
+        if (vb) vb.textContent = vixInfo.label || 'VIX Unavailable';
+        if (vi) vi.textContent = 'India VIX is not available right now (NSE site unavailable). It is left out of the trend score.';
+      } else if (vixInfo.value !== undefined) {
         document.getElementById('vix-value').textContent = Number(vixInfo.value).toFixed(2);
         const vixChg = Number(vixInfo.change_pct || 0);
         const vixChgElem = document.getElementById('vix-change');
