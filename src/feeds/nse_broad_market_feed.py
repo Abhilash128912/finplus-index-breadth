@@ -368,10 +368,34 @@ class NSEBroadMarketFeed:
             return hit[1]
         return self._nse_fetch_into_cache(url, timeout)
 
+    # NSE (Akamai) answers 401/403 once its cookies expire or go bad; the regular re-prime is only every 10 min,
+    # so after a restart or a cookie reset every NSE panel stayed empty. Re-prime with fresh cookies (at most
+    # once a minute) and retry that call once.
+    NSE_REPRIME_MIN_SECONDS = 60.0
+
+    def _reprime_after_block(self) -> bool:
+        now = time.time()
+        if now - self.__dict__.get("_last_block_reprime", 0.0) < self.NSE_REPRIME_MIN_SECONDS:
+            return False
+        self._last_block_reprime = now
+        logger.info("NSE refused a call (401/403); refreshing NSE cookies")
+        try:
+            self.session.cookies.clear()
+        except Exception:
+            pass
+        self._prime_session()
+        return True
+
+    def _nse_session_get(self, url: str, timeout: float):
+        r = self.session.get(url, headers=self.HEADERS, timeout=timeout)
+        if r.status_code in (401, 403) and self._reprime_after_block():
+            r = self.session.get(url, headers=self.HEADERS, timeout=timeout)
+        return r
+
     def _nse_fetch_into_cache(self, url: str, timeout: float = 4.0) -> "NSEBroadMarketFeed._Cached":
         cache = self.__dict__.setdefault("_nse_cache", {})
         now = time.time()
-        r = self.session.get(url, headers=self.HEADERS, timeout=timeout)
+        r = self._nse_session_get(url, timeout)
         payload = None
         if r.status_code == 200:
             try:
@@ -491,7 +515,7 @@ class NSEBroadMarketFeed:
         counts: Dict[str, int] = {}
         try:
             for path, key in self.LIVE_ANALYSIS:
-                r = self.session.get(f"{self.BASE_URL}{path}", headers=self.HEADERS, timeout=8)
+                r = self._nse_session_get(f"{self.BASE_URL}{path}", 8)
                 if r.status_code != 200:
                     raise RuntimeError(f"{path} HTTP {r.status_code}")
                 rows = (r.json().get(key) or {}).get("data") or []
