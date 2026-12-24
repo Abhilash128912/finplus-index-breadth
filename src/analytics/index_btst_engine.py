@@ -167,8 +167,15 @@ class IndexBTSTEngine:
             bm_dec = bm.get("declines", 0)
             bm_adr = bm.get("advance_decline_ratio", 1.0)
 
+            # Counts can be None (before 09:15, or when NSE and the INDmoney backup both fail).
+            # No data means the veto cannot be confirmed, so BTST does not qualify (no crash).
+            if bm_adv is None or bm_dec is None or bm_adr is None:
+                failed_gates.append(
+                    "All-NSE advances/declines not available right now, so the broad market veto "
+                    "cannot be confirmed. CALLS ARE DISQUALIFIED."
+                )
             # Strict Veto Rule: Declines must not dominate the exchange
-            if bm_adr >= 1.0 and bm_adv >= bm_dec:
+            elif bm_adr >= 1.0 and bm_adv >= bm_dec:
                 passed_gates.append(f"All-NSE Confluence: {bm_adv} Advances >= {bm_dec} Declines (ADR: {bm_adr}:1)")
             else:
                 is_divergence = True

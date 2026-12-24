@@ -32,3 +32,16 @@ def test_wabi_gate_text_shows_sign_once():
     gate = [r for r in out.get("reasons", []) if r.startswith("Nifty WABI")]
     assert gate, out.get("reasons")
     assert "(-0.41)" in gate[0] and "+-" not in gate[0]
+
+
+def test_btst_does_not_crash_when_all_nse_counts_missing():
+    """Before 09:15 / when NSE is blocked the all-NSE counts are None. BTST must not crash
+    (it used to raise "'>=' not supported between NoneType and float"), and must not qualify."""
+    from finplus_index_breadth.analytics.index_btst_engine import IndexBTSTEngine
+
+    bm = {"broad_market": {"advances": None, "declines": None, "unchanged": None, "advance_decline_ratio": None}}
+    out = IndexBTSTEngine.evaluate_btst({"wabi_score": 0.6, "stocks_above_vwap_pct": 80.0,
+                                         "volume_thrust_pct": 70.0,
+                                         "heavyweights": {k: "ABOVE_VWAP" for k in "ABCDE"}}, {}, broad_market=bm)
+    assert out["is_qualified"] is False
+    assert any("All-NSE" in r and "not available" in r for r in out["reasons"]), out["reasons"]
