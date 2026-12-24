@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 from finplus_core.utils.logger import get_finplus_logger
+from .indmoney_market_feed import broker_get
 
 # Data older than this is "stale". A 5-second poll can take 15-20 s when NSE or the broker is slow,
 # so 15 s made the screen flip to UNKNOWN on every slow cycle.
@@ -220,7 +221,7 @@ class NSEBroadMarketFeed:
 
             if headers.get("Authorization"):
                 url = f"https://api.indstocks.com/market/quotes/full?scrip-codes={scrip_code}"
-                resp = requests.get(url, headers=headers, timeout=2.5)
+                resp = broker_get(url, headers=headers, timeout=2.5)
                 if resp.status_code in (401, 403) and self.auth_client:
                     try:
                         self.auth_client.access_token = None
@@ -229,7 +230,7 @@ class NSEBroadMarketFeed:
                         else:
                             self.auth_client.get_valid_token(auto_refresh=True)
                         headers = self.auth_client.get_auth_headers()
-                        resp = requests.get(url, headers=headers, timeout=2.5)
+                        resp = broker_get(url, headers=headers, timeout=2.5)
                     except Exception:
                         pass
 
@@ -386,11 +387,23 @@ class NSEBroadMarketFeed:
         self._prime_session()
         return True
 
+    # A page refused twice in a row is left alone for 5 minutes. Asking again on every 5-second cycle cannot
+    # succeed any sooner and used a large part of Render's outbound data.
+    NSE_REFUSED_PAUSE_SECONDS = 300.0
+
     def _nse_session_get(self, url: str, timeout: float):
+        refused = self.__dict__.setdefault("_nse_refused", {})  # url -> (refusals in a row, last refusal time)
+        count, last = refused.get(url, (0, 0.0))
+        if count >= 2 and time.time() - last < self.NSE_REFUSED_PAUSE_SECONDS:
+            return self._Cached(403, None)
         r = self.session.get(url, headers=self.HEADERS, timeout=timeout)
         if r.status_code in (401, 403) and self._reprime_after_block():
             r = self.session.get(url, headers=self.HEADERS, timeout=timeout)
         self._note_nse_status(url, r)
+        if r.status_code in (401, 403):
+            refused[url] = (count + 1, time.time())
+        else:
+            refused.pop(url, None)
         return r
 
     def _note_nse_status(self, url: str, r: Any) -> None:
@@ -441,8 +454,10 @@ class NSEBroadMarketFeed:
                     st["running"] = False
 
             threading.Thread(target=run, daemon=True).start()
-        if st["value"] is not None and now - st["at"] > 600:
-            return None  # never use data older than 10 minutes
+        # Never use data older than 10 minutes. While the market is closed the app refreshes only every
+        # 10 minutes and the figures no longer move, so there the limit is 30 minutes.
+        if st["value"] is not None and now - st["at"] > (600 if is_regular_nse_market_open() else 1800):
+            return None
         return st["value"]
 
     def _fetch_nifty_chain_pcr(self) -> Optional[Dict[str, Any]]:
@@ -582,7 +597,7 @@ class NSEBroadMarketFeed:
         cached = self.__dict__.get("_im_universe")
         if cached and now - cached[0] < self.INDMONEY_UNIVERSE_SECONDS:
             return cached[1]
-        r = requests.get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "equity"},
+        r = broker_get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "equity"},
                          headers=headers, timeout=60)
         codes = self._parse_indmoney_equities(r.text) if r.status_code == 200 else []
         if codes:
@@ -598,7 +613,7 @@ class NSEBroadMarketFeed:
             adv = dec = unc = 0
             for i in range(0, len(codes), self.INDMONEY_BREADTH_CHUNK):
                 chunk = codes[i:i + self.INDMONEY_BREADTH_CHUNK]
-                r = requests.get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(chunk)}",
+                r = broker_get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(chunk)}",
                                  headers=headers, timeout=6)
                 if r.status_code != 200:
                     raise RuntimeError(f"quotes HTTP {r.status_code}")
@@ -666,7 +681,7 @@ class NSEBroadMarketFeed:
             return cached[1]
         codes = dict(self.INDMONEY_INDEX_CODES)
         try:
-            r = requests.get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "index"},
+            r = broker_get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "index"},
                              headers=headers, timeout=30)
             if r.status_code == 200:
                 found = self._parse_indmoney_indices(r.text)
@@ -681,7 +696,7 @@ class NSEBroadMarketFeed:
         try:
             headers = self._indmoney_headers()
             codes = self._indmoney_index_codes(headers)
-            r = requests.get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(codes.values())}",
+            r = broker_get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(codes.values())}",
                              headers=headers, timeout=6)
             if r.status_code != 200:
                 return None
@@ -736,7 +751,7 @@ class NSEBroadMarketFeed:
         cached = self.__dict__.get("_im_nifty_opts")
         if cached and now - cached[0] < self.INDMONEY_UNIVERSE_SECONDS:
             return cached[1]
-        r = requests.get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "fno"},
+        r = broker_get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "fno"},
                          headers=headers, timeout=90)
         rows = self._parse_nifty_options(r.text.splitlines()) if r.status_code == 200 else []
         if rows:
@@ -757,7 +772,7 @@ class NSEBroadMarketFeed:
             priced = 0
             for i in range(0, len(legs), self.INDMONEY_BREADTH_CHUNK):
                 chunk = legs[i:i + self.INDMONEY_BREADTH_CHUNK]
-                r = requests.get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(o['code'] for o in chunk)}",
+                r = broker_get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(o['code'] for o in chunk)}",
                                  headers=headers, timeout=6)
                 if r.status_code != 200:
                     raise RuntimeError(f"quotes HTTP {r.status_code}")

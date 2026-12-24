@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-12-24
+### Changed
+- Less Render outbound data (4.15 of 5 GB used by 24 Dec): the refresh loop runs every 5 s only on weekdays 08:45-15:45 IST and every 10 minutes otherwise; broker calls reuse one connection; an NSE page refused twice in a row is asked again only after 5 minutes. Scores and signals unchanged.
+- While the market is closed, background figures may be up to 30 minutes old (10 minutes when open, as before).
+
 ## [Unreleased] - 2026-12-21
 ### Fixed
 - Nifty 50 / Sensex 30 stock prices could freeze and the count drop to 45 or 30 of 50: every failed broker call renewed the shared cache time, so good quotes never refreshed. Each stock now has its own age; a last good price bridges at most 3 minutes.

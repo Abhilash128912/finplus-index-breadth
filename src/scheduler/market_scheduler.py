@@ -37,6 +37,23 @@ logger = get_finplus_logger("MarketScheduler")
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 
+# Full refresh speed on weekdays 08:45-15:45 IST. Outside that nothing moves, so refresh every 10 minutes:
+# the 5-second loop ran day and night and used most of Render's 5 GB/month outbound data.
+ACTIVE_FROM, ACTIVE_TO = datetime.time(8, 45), datetime.time(15, 45)
+CLOSED_POLL_SECONDS = 600.0
+WARM_UP_SECONDS = 180.0  # full speed right after a start, so the screen fills at any hour
+
+
+def seconds_to_next_refresh(now: datetime.datetime, poll_interval: float, uptime: float) -> float:
+    """Wait before the next refresh; never sleeps past the next weekday 08:45."""
+    if uptime < WARM_UP_SECONDS or (now.weekday() < 5 and ACTIVE_FROM <= now.time() <= ACTIVE_TO):
+        return poll_interval
+    start = datetime.datetime.combine(now.date(), ACTIVE_FROM, tzinfo=now.tzinfo)
+    if now.weekday() < 5 and now < start:
+        return max(1.0, min(CLOSED_POLL_SECONDS, (start - now).total_seconds()))
+    return CLOSED_POLL_SECONDS
+
+
 class MarketScheduler:
     """Orchestrates periodic market polling, breadth computation, and NTFY alerting."""
 
@@ -292,7 +309,8 @@ class MarketScheduler:
             except Exception as exc:
                 logger.error("Error in scheduler loop: %s", exc)
 
-            await asyncio.sleep(self.poll_interval)
+            await asyncio.sleep(seconds_to_next_refresh(
+                datetime.datetime.now(tz=IST), self.poll_interval, time.time() - self._started_at))
 
     def ensure_scheduler_running(self) -> None:
         """Restarts background scheduler loop if dead, unstarted, or completed."""

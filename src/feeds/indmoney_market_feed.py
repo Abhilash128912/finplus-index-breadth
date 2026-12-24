@@ -11,6 +11,7 @@ Fetches real-time market quotes in batches from INDstocks API for Nifty 50 and S
 from __future__ import annotations
 
 import datetime
+from http.cookiejar import DefaultCookiePolicy
 import json
 from pathlib import Path
 import threading
@@ -25,6 +26,24 @@ from finplus_core.utils.logger import get_finplus_logger
 logger = get_finplus_logger("INDMoneyMarketFeed")
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+
+# One kept-open connection for all broker calls. Opening a new one per call sent ~600 extra bytes each time,
+# which adds up on Render's 5 GB/month outbound limit. Broker cookies are not stored (never were).
+_PLAIN_GET = requests.get
+_broker_session = requests.Session()
+_broker_session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+
+
+def broker_get(url: str, **kwargs: Any) -> requests.Response:
+    """requests.get over the kept-open broker connection. One retry if that connection had gone dead."""
+    if requests.get is not _PLAIN_GET:  # replaced (offline tests): use the replacement
+        return requests.get(url, **kwargs)
+    try:
+        return _broker_session.get(url, **kwargs)
+    except requests.Timeout:
+        raise
+    except requests.ConnectionError:
+        return _broker_session.get(url, **kwargs)
 
 
 class INDMoneyMarketFeed:
@@ -82,7 +101,7 @@ class INDMoneyMarketFeed:
         url = f"{self.BASE_URL}{self.QUOTES_ENDPOINT}?scrip-codes={joined}"
         
         try:
-            resp = requests.get(url, headers=headers, timeout=3.0)
+            resp = broker_get(url, headers=headers, timeout=3.0)
             if resp.status_code in (401, 403):
                 logger.warning("INDstocks quote returned HTTP %s. Refreshing token and retrying once...", resp.status_code)
                 try:
@@ -92,7 +111,7 @@ class INDMoneyMarketFeed:
                     else:
                         self.auth_client.get_valid_token(auto_refresh=True)
                     headers = self.auth_client.get_auth_headers()
-                    resp = requests.get(url, headers=headers, timeout=3.0)
+                    resp = broker_get(url, headers=headers, timeout=3.0)
                 except Exception as ref_err:
                     logger.warning("Token refresh on HTTP %s failed (%s). Setting 120s cooldown.", resp.status_code, ref_err)
                     self._broker_cooldown_until = now + 120.0
@@ -148,8 +167,8 @@ class INDMoneyMarketFeed:
         for i in range(0, len(scrips), 5):
             chunk = scrips[i:i + 5]
             try:
-                resp = requests.get(f"{self.BASE_URL}/market/historical/5minute", headers=headers,
-                                    params=dict(params_base, **{"scrip-codes": ",".join(chunk)}), timeout=8)
+                resp = broker_get(f"{self.BASE_URL}/market/historical/5minute", headers=headers,
+                                  params=dict(params_base, **{"scrip-codes": ",".join(chunk)}), timeout=8)
             except requests.RequestException:
                 continue
             if resp.status_code == 429:
