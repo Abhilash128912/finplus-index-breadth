@@ -37,21 +37,22 @@ logger = get_finplus_logger("MarketScheduler")
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 
-# Full refresh speed on weekdays 08:45-15:45 IST. Outside that nothing moves, so refresh every 10 minutes:
-# the 5-second loop ran day and night and used most of Render's 5 GB/month outbound data.
+# The app refreshes only on weekdays 08:45-15:45 IST. At night and on weekends nothing moves and no other app needs
+# a fresh reading, so it makes no calls at all and keeps showing the last figures (saves Render's 5 GB/month).
 ACTIVE_FROM, ACTIVE_TO = datetime.time(8, 45), datetime.time(15, 45)
-CLOSED_POLL_SECONDS = 600.0
-WARM_UP_SECONDS = 180.0  # full speed right after a start, so the screen fills at any hour
+WARM_UP_SECONDS = 180.0  # refresh right after a start at any hour, so the page has the last figures to show
+IDLE_CHECK_SECONDS = 60.0
 
 
-def seconds_to_next_refresh(now: datetime.datetime, poll_interval: float, uptime: float) -> float:
-    """Wait before the next refresh; never sleeps past the next weekday 08:45."""
-    if uptime < WARM_UP_SECONDS or (now.weekday() < 5 and ACTIVE_FROM <= now.time() <= ACTIVE_TO):
-        return poll_interval
+def refresh_due(now: datetime.datetime, uptime: float) -> bool:
+    return uptime < WARM_UP_SECONDS or (now.weekday() < 5 and ACTIVE_FROM <= now.time() <= ACTIVE_TO)
+
+
+def idle_seconds(now: datetime.datetime) -> float:
+    """Wait before looking at the clock again; ends exactly at 08:45 when that is less than a minute away."""
     start = datetime.datetime.combine(now.date(), ACTIVE_FROM, tzinfo=now.tzinfo)
-    if now.weekday() < 5 and now < start:
-        return max(1.0, min(CLOSED_POLL_SECONDS, (start - now).total_seconds()))
-    return CLOSED_POLL_SECONDS
+    left = (start - now).total_seconds()
+    return min(IDLE_CHECK_SECONDS, left) if left > 0 else IDLE_CHECK_SECONDS
 
 
 class MarketScheduler:
@@ -309,8 +310,9 @@ class MarketScheduler:
             except Exception as exc:
                 logger.error("Error in scheduler loop: %s", exc)
 
-            await asyncio.sleep(seconds_to_next_refresh(
-                datetime.datetime.now(tz=IST), self.poll_interval, time.time() - self._started_at))
+            await asyncio.sleep(self.poll_interval)
+            while self._running and not refresh_due(datetime.datetime.now(tz=IST), time.time() - self._started_at):
+                await asyncio.sleep(idle_seconds(datetime.datetime.now(tz=IST)))
 
     def ensure_scheduler_running(self) -> None:
         """Restarts background scheduler loop if dead, unstarted, or completed."""

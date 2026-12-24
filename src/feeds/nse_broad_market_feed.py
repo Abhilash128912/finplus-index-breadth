@@ -454,10 +454,8 @@ class NSEBroadMarketFeed:
                     st["running"] = False
 
             threading.Thread(target=run, daemon=True).start()
-        # Never use data older than 10 minutes. While the market is closed the app refreshes only every
-        # 10 minutes and the figures no longer move, so there the limit is 30 minutes.
-        if st["value"] is not None and now - st["at"] > (600 if is_regular_nse_market_open() else 1800):
-            return None
+        if st["value"] is not None and now - st["at"] > 600:
+            return None  # never use data older than 10 minutes
         return st["value"]
 
     def _fetch_nifty_chain_pcr(self) -> Optional[Dict[str, Any]]:

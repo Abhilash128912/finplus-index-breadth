@@ -9,8 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-12-24
 ### Changed
-- Less Render outbound data (4.15 of 5 GB used by 24 Dec): the refresh loop runs every 5 s only on weekdays 08:45-15:45 IST and every 10 minutes otherwise; broker calls reuse one connection; an NSE page refused twice in a row is asked again only after 5 minutes. Scores and signals unchanged.
-- While the market is closed, background figures may be up to 30 minutes old (10 minutes when open, as before).
+- Less Render outbound data (4.15 of 5 GB used by 24 Dec): the refresh loop runs (every 5 s) only on weekdays 08:45-15:45 IST. At night and on weekends it stops and the page keeps the last figures; after a restart it refreshes for 3 minutes to fetch them. Broker calls reuse one connection; an NSE page refused twice in a row is asked again only after 5 minutes. Scores and signals unchanged.
 
 ## [Unreleased] - 2026-12-21
 ### Fixed

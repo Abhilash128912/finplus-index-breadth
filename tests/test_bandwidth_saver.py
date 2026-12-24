@@ -27,17 +27,52 @@ def test_dashboard_polls_are_throttled():
         assert "setInterval(update, 3000)" not in html, name
 
 
-def _wait(day, h, m, s=0, uptime=9999):
+def _at(day, h, m, s=0):
     from src.scheduler import market_scheduler as S
-    return S.seconds_to_next_refresh(datetime.datetime(2026, 12, day, h, m, s, tzinfo=S.IST), 5, uptime)
+    return datetime.datetime(2026, 12, day, h, m, s, tzinfo=S.IST)
 
 
-def test_refresh_is_fast_only_on_weekdays_0845_to_1545():
-    assert _wait(24, 8, 45) == _wait(24, 11, 0) == _wait(24, 15, 45) == 5
-    assert _wait(24, 15, 46) == _wait(24, 23, 0) == _wait(24, 3, 0) == 600
-    assert _wait(26, 11, 0) == 600                      # Saturday
-    assert _wait(24, 8, 40) == 300                      # wakes exactly at 08:45
-    assert _wait(24, 23, 0, uptime=10) == 5             # fills the screen after a restart
+def test_refresh_only_on_weekdays_0845_to_1545():
+    from src.scheduler import market_scheduler as S
+    assert all(S.refresh_due(_at(24, h, m), 9999) for h, m in ((8, 45), (11, 0), (15, 45)))
+    assert not any(S.refresh_due(_at(24, h, m), 9999) for h, m in ((15, 46), (23, 0), (3, 0), (8, 44)))
+    assert not S.refresh_due(_at(26, 11, 0), 9999) and not S.refresh_due(_at(27, 11, 0), 9999)   # weekend
+    assert S.refresh_due(_at(26, 11, 0), 10)            # after a restart the page is filled once
+    assert S.idle_seconds(_at(24, 8, 44, 40)) == 20 and S.idle_seconds(_at(24, 23, 0)) == 60
+
+
+def test_loop_stops_at_night_keeps_last_figures_and_resumes(monkeypatch):
+    import asyncio
+    from src.scheduler import market_scheduler as S
+    clock = [_at(24, 15, 44, 50)]
+    refreshed = []
+
+    class Clock(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+
+    m = S.MarketScheduler(feed=type("F", (), {"auth_client": None})(), broad_feed=object(), dispatcher=object())
+    m._started_at = 0.0
+
+    def refresh():
+        refreshed.append(clock[0])
+        m.latest_broad_market = {"nifty_spot": 25000.0}
+        return {}
+
+    async def sleep(seconds):
+        clock[0] += datetime.timedelta(seconds=seconds)
+        if clock[0] > _at(25, 8, 45, 12):
+            m.stop()
+
+    monkeypatch.setattr(S.datetime, "datetime", Clock)
+    monkeypatch.setattr(S.asyncio, "sleep", sleep)
+    monkeypatch.setattr(m, "refresh_breadth", refresh)
+    asyncio.run(m.run_loop())
+    night = [t for t in refreshed if _at(24, 15, 45, 1) < t < _at(25, 8, 45)]
+    assert refreshed[0] == _at(24, 15, 44, 50) and night == []
+    assert _at(25, 8, 45) in refreshed                  # starts again exactly at 08:45
+    assert m.latest_broad_market["nifty_spot"] == 25000.0
 
 
 def test_nse_page_refused_twice_is_left_alone_for_five_minutes(monkeypatch):
@@ -85,13 +120,3 @@ def test_broker_calls_share_one_connection_and_retry_a_dead_one(monkeypatch):
     with pytest.raises(requests.Timeout):
         F.broker_get("https://x")
     assert len(calls) == 3   # a slow answer is not asked for twice
-
-
-def test_background_figures_survive_the_ten_minute_gap_only_when_closed(monkeypatch):
-    from src.feeds import nse_broad_market_feed as N
-    f = N.NSEBroadMarketFeed()
-    f._bg = {"x": {"value": 7, "at": N.time.time() - 620, "running": True}}
-    monkeypatch.setattr(N, "is_regular_nse_market_open", lambda *a: False)
-    assert f._in_background("x", lambda: None, 60) == 7
-    monkeypatch.setattr(N, "is_regular_nse_market_open", lambda *a: True)
-    assert f._in_background("x", lambda: None, 60) is None
