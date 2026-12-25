@@ -279,8 +279,8 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           <p class="text-xs text-slate-400 mt-0.5">Advances vs declines across all ~2,900 main-board NSE equities (NSE live analysis, ETFs excluded)</p>
         </div>
         <div class="text-left md:text-right mono text-xs">
-          <div class="text-slate-400">Total Exchange Turnover: <b id="total-turnover" class="text-white">₹1,10,780 Cr</b></div>
-          <div class="text-slate-500">Volume: <span id="total-volume">3.53 Billion shares</span></div>
+          <div class="text-slate-400">Total Exchange Turnover: <b id="total-turnover" class="text-white">NO DATA</b></div>
+          <div class="text-slate-500">Volume: <span id="total-volume">NO DATA</span></div>
         </div>
       </div>
 
@@ -370,8 +370,8 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           <p class="text-xs text-slate-400 mt-0.5">Real-time India VIX, Index Options Put-Call Ratio (PCR), and Nifty Futures Basis</p>
         </div>
         <div class="text-left md:text-right mono text-xs">
-          <div class="text-slate-400">Index Options OI: <b id="index-opt-oi" class="text-white">1.20 Cr Contracts</b></div>
-          <div class="text-slate-500">Nifty Fut OI: <span id="nifty-fut-oi">1.86 Lakh Contracts</span></div>
+          <div class="text-slate-400">Index Options OI: <b id="index-opt-oi" class="text-white">NO DATA</b></div>
+          <div class="text-slate-500">Nifty Fut OI: <span id="nifty-fut-oi">NO DATA</span></div>
         </div>
       </div>
 
@@ -416,11 +416,11 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           <div class="flex items-center justify-between">
             <span class="text-xs text-slate-400 font-semibold uppercase">Nifty Futures Basis (Price vs Spot)</span>
             <span id="futures-basis-pill" class="text-[10px] px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/40 text-amber-300 font-mono font-bold">
-              DISCOUNT
+              –
             </span>
           </div>
           <div class="flex items-baseline gap-3 mt-2">
-            <div id="futures-basis-value" class="text-3xl font-black mono text-amber-400">-22.35</div>
+            <div id="futures-basis-value" class="text-3xl font-black mono text-amber-400">NO DATA</div>
             <span class="text-xs text-slate-400 mono">points spread</span>
           </div>
           <div class="text-[11px] text-slate-400 mt-2" id="futures-basis-desc">
@@ -918,17 +918,18 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       sentBadge.className = 'text-xs px-2.5 py-0.5 rounded font-mono font-bold ' + 
         (adr >= 1.2 ? 'bg-emerald-950 border border-emerald-600/40 text-emerald-300' : (adr <= 0.8 ? 'bg-rose-950 border border-rose-600/40 text-rose-300' : 'bg-slate-800 text-slate-300'));
 
+      const cnt = (v, w) => v == null ? 'NO DATA' : `${v} ${w}`;
       if (segs.nifty_500) {
-        document.getElementById('seg-500-adv').textContent = `${segs.nifty_500.advances} Adv`;
-        document.getElementById('seg-500-dec').textContent = `${segs.nifty_500.declines} Dec`;
+        document.getElementById('seg-500-adv').textContent = cnt(segs.nifty_500.advances, 'Adv');
+        document.getElementById('seg-500-dec').textContent = cnt(segs.nifty_500.declines, 'Dec');
       }
       if (segs.nifty_midcap) {
-        document.getElementById('seg-mid-adv').textContent = `${segs.nifty_midcap.advances} Adv`;
-        document.getElementById('seg-mid-dec').textContent = `${segs.nifty_midcap.declines} Dec`;
+        document.getElementById('seg-mid-adv').textContent = cnt(segs.nifty_midcap.advances, 'Adv');
+        document.getElementById('seg-mid-dec').textContent = cnt(segs.nifty_midcap.declines, 'Dec');
       }
       if (segs.nifty_smallcap) {
-        document.getElementById('seg-small-adv').textContent = `${segs.nifty_smallcap.advances} Adv`;
-        document.getElementById('seg-small-dec').textContent = `${segs.nifty_smallcap.declines} Dec`;
+        document.getElementById('seg-small-adv').textContent = cnt(segs.nifty_smallcap.advances, 'Adv');
+        document.getElementById('seg-small-dec').textContent = cnt(segs.nifty_smallcap.declines, 'Dec');
       }
 
       // -----------------------------------------------------------------
@@ -1010,13 +1011,12 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           }
           if (pcrInterp) pcrInterp.textContent = 'PCR < 0.85 signals aggressive Call writing overhead. Heavy resistance on rallies.';
         }
-
-        if (derivInfo.index_options_oi && document.getElementById('index-opt-oi')) {
-          document.getElementById('index-opt-oi').textContent = `${(derivInfo.index_options_oi / 1e7).toFixed(2)} Cr Contracts`;
-        }
-        if (derivInfo.nifty_futures_oi && document.getElementById('nifty-fut-oi')) {
-          document.getElementById('nifty-fut-oi').textContent = `${(derivInfo.nifty_futures_oi / 1e5).toFixed(2)} Lakh Contracts`;
-        }
+      }
+      if (derivInfo.index_options_oi && document.getElementById('index-opt-oi')) {
+        document.getElementById('index-opt-oi').textContent = `${(derivInfo.index_options_oi / 1e7).toFixed(2)} Cr Contracts`;
+      }
+      if (derivInfo.nifty_futures_oi && document.getElementById('nifty-fut-oi')) {
+        document.getElementById('nifty-fut-oi').textContent = `${(derivInfo.nifty_futures_oi / 1e5).toFixed(2)} Lakh Contracts`;
       }
 
       if (derivInfo.nifty_futures_basis !== undefined && derivInfo.nifty_futures_basis !== null) {

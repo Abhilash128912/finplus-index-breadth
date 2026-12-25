@@ -603,19 +603,31 @@ class NSEBroadMarketFeed:
             return codes
         return cached[1] if cached else []
 
+    @staticmethod
+    def _broker_quotes(url: str, headers: Dict[str, str]) -> requests.Response:
+        """Broker quotes for the background counts. The broker allows 5 quote requests a second for the whole app;
+        when it says "too many" (429), wait for the next second and ask again (twice at most)."""
+        r = broker_get(url, headers=headers, timeout=6)
+        for _ in range(2):
+            if r.status_code != 429:
+                break
+            time.sleep(1.2)
+            r = broker_get(url, headers=headers, timeout=6)
+        return r
+
     def _fetch_indmoney_breadth(self) -> Optional[Dict[str, Any]]:
         """Exchange-wide advances/declines/unchanged from broker quotes, or None if not believable."""
         try:
             headers = self._indmoney_headers()
             codes = self._indmoney_universe(headers)
             adv = dec = unc = 0
+            segs = {k: [0, 0, 0] for k in self._segment_lists()}  # index -> advances, declines, unchanged
             for i in range(0, len(codes), self.INDMONEY_BREADTH_CHUNK):
                 chunk = codes[i:i + self.INDMONEY_BREADTH_CHUNK]
-                r = broker_get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(chunk)}",
-                                 headers=headers, timeout=6)
+                r = self._broker_quotes(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(chunk)}", headers)
                 if r.status_code != 200:
                     raise RuntimeError(f"quotes HTTP {r.status_code}")
-                for q in ((r.json() or {}).get("data") or {}).values():
+                for code, q in ((r.json() or {}).get("data") or {}).items():
                     try:
                         lp, pc = float(q.get("live_price") or 0), float(q.get("prev_close") or 0)
                     except (TypeError, ValueError, AttributeError):
@@ -623,18 +635,40 @@ class NSEBroadMarketFeed:
                     if lp <= 0 or pc <= 0:
                         continue
                     if lp > pc:
-                        adv += 1
+                        adv, move = adv + 1, 0
                     elif lp < pc:
-                        dec += 1
+                        dec, move = dec + 1, 1
                     else:
-                        unc += 1
+                        unc, move = unc + 1, 2
+                    for k, members in self._segment_lists().items():
+                        if code in members:
+                            segs[k][move] += 1
                 time.sleep(0.2)
         except Exception as exc:
             logger.warning("INDmoney backup breadth failed: %s", exc)
             return None
-        if adv + dec + unc < self.INDMONEY_MIN_STOCKS:
+        if adv + dec + unc < self.INDMONEY_MIN_STOCKS or adv + dec == 0:
             return None
-        return {"advances": adv, "declines": dec, "unchanged": unc, "fetched_at": time.time()}
+        # An index counts only when nearly all its stocks are priced (never a partial count shown as the whole)
+        segs = {k: v for k, v in segs.items() if sum(v) >= 0.95 * len(self._segment_lists()[k])}
+        return {"advances": adv, "declines": dec, "unchanged": unc, "segments": segs, "fetched_at": time.time()}
+
+    _segments_cache: Optional[Dict[str, frozenset]] = None
+
+    @classmethod
+    def _segment_lists(cls) -> Dict[str, frozenset]:
+        """Stocks of Nifty 500, Midcap 150 and Smallcap 250 (config/nifty_segments.json, from NSE's own lists)."""
+        if cls._segments_cache is None:
+            import json
+            from pathlib import Path
+            try:
+                path = Path(__file__).resolve().parent.parent.parent / "config" / "nifty_segments.json"
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                cls._segments_cache = {k: frozenset(v) for k, v in raw.items() if isinstance(v, list) and v}
+            except Exception as exc:
+                logger.warning("Index stock lists unavailable: %s", exc)
+                cls._segments_cache = {}
+        return cls._segments_cache
 
     # India VIX and sector indices from the broker when NSE's allIndices is refused. Rows are shaped like NSE's
     # allIndices rows (index, last, variation, percentChange), so VIX and the sector strip are read unchanged.
@@ -694,8 +728,7 @@ class NSEBroadMarketFeed:
         try:
             headers = self._indmoney_headers()
             codes = self._indmoney_index_codes(headers)
-            r = broker_get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(codes.values())}",
-                             headers=headers, timeout=6)
+            r = self._broker_quotes(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(codes.values())}", headers)
             if r.status_code != 200:
                 return None
             data = (r.json() or {}).get("data") or {}
@@ -718,8 +751,8 @@ class NSEBroadMarketFeed:
         return rows or None
 
     # Nifty put-call ratio from the broker when NSE's option chain is refused: total put OI / total call OI of
-    # the nearest Nifty expiry (all strikes), the same figure NSE's option chain gives. The broker does not
-    # give today's change in OI, so the OI-change part stays out of the score.
+    # the nearest Nifty expiry (all strikes), the same figure NSE's option chain gives. Today's change in OI
+    # comes from the broker's percentage change per contract, in contracts like NSE.
     INDMONEY_MIN_CHAIN_CONTRACTS = 40
 
     @staticmethod
@@ -741,8 +774,52 @@ class NSEBroadMarketFeed:
                 continue
             sid = (r.get("SECURITY_ID") or "").strip()
             if sid:
-                out.append({"expiry": exp, "type": opt, "code": f"NFO_{sid}"})
+                out.append({"expiry": exp, "type": opt, "code": f"NFO_{sid}", "lot": r.get("LOT_UNITS")})
         return out
+
+    @staticmethod
+    def _parse_nifty_futures(text_lines) -> List[Dict[str, Any]]:
+        """Nifty index futures (NSE) from the broker's F&O instrument CSV: expiry, scrip code, lot size."""
+        import csv
+        out = []
+        for r in csv.DictReader(text_lines):
+            if (r.get("INSTRUMENT_NAME") or "").strip().upper() != "FUTIDX" or (r.get("EXCH") or "").strip().upper() != "NSE":
+                continue
+            if (r.get("TRADING_SYMBOL") or "").strip().upper().split("-")[0] != "NIFTY":
+                continue
+            try:
+                exp = datetime.datetime.strptime((r.get("EXPIRY_DATE") or "").strip().split(" ")[0], "%m/%d/%Y").date()
+                lot = float(r.get("LOT_UNITS") or 0)
+            except ValueError:
+                continue
+            sid = (r.get("SECURITY_ID") or "").strip()
+            if sid and lot > 0:
+                out.append({"expiry": exp, "code": f"NFO_{sid}", "lot": lot})
+        return out
+
+    def _fetch_indmoney_future(self) -> Optional[Dict[str, Any]]:
+        """Nearest Nifty future from the broker, with the Nifty spot of the same moment."""
+        try:
+            # The PCR step loads the 16 MB contract list twice a day; until then there is no futures list (retried)
+            headers = self._indmoney_headers()
+            today = datetime.datetime.now(tz=IST).date()
+            futs = [x for x in self.__dict__.get("_im_nifty_futs", []) if x["expiry"] >= today]
+            if not futs:
+                return None
+            near = min(futs, key=lambda x: x["expiry"])
+            r = self._broker_quotes(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={near['code']},NIDX_40000001", headers)
+            if r.status_code != 200:
+                return None
+            data = (r.json() or {}).get("data") or {}
+            price = float((data.get(near["code"]) or {}).get("live_price") or 0)
+            spot = float((data.get("NIDX_40000001") or {}).get("live_price") or 0)
+            oi = float((data.get(near["code"]) or {}).get("open_interest") or 0)
+        except Exception as exc:
+            logger.warning("INDmoney Nifty future failed: %s", exc)
+            return None
+        if price <= 0 or spot <= 0:
+            return None
+        return {"price": price, "spot": spot, "oi": int(round(oi / near["lot"])), "expiry": near["expiry"]}
 
     def _indmoney_nifty_options(self, headers: Dict[str, str]) -> List[Dict[str, Any]]:
         now = time.time()
@@ -751,7 +828,11 @@ class NSEBroadMarketFeed:
             return cached[1]
         r = broker_get(f"{self.INDMONEY_BASE}/market/instruments", params={"source": "fno"},
                          headers=headers, timeout=90)
-        rows = self._parse_nifty_options(r.text.splitlines()) if r.status_code == 200 else []
+        lines = r.text.splitlines() if r.status_code == 200 else []
+        rows = self._parse_nifty_options(lines)
+        futs = self._parse_nifty_futures(lines)
+        if futs:
+            self._im_nifty_futs = futs
         if rows:
             self._im_nifty_opts = (now, rows)
             return rows
@@ -767,21 +848,29 @@ class NSEBroadMarketFeed:
                 return None
             legs = [o for o in opts if o["expiry"] == exp]
             ce_oi = pe_oi = 0.0
-            priced = 0
+            change = {"CE": 0.0, "PE": 0.0}
+            priced, oi_with_change = 0, 0.0
             for i in range(0, len(legs), self.INDMONEY_BREADTH_CHUNK):
                 chunk = legs[i:i + self.INDMONEY_BREADTH_CHUNK]
-                r = broker_get(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(o['code'] for o in chunk)}",
-                                 headers=headers, timeout=6)
+                r = self._broker_quotes(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(o['code'] for o in chunk)}", headers)
                 if r.status_code != 200:
                     raise RuntimeError(f"quotes HTTP {r.status_code}")
                 data = (r.json() or {}).get("data") or {}
                 for o in chunk:
                     try:
-                        oi = float((data.get(o["code"]) or {}).get("open_interest") or 0)
+                        q = data.get(o["code"]) or {}
+                        oi = float(q.get("open_interest") or 0)
                     except (TypeError, ValueError, AttributeError):
                         continue
                     if oi > 0:
                         priced += 1
+                        try:
+                            pct, lot = float(q.get("open_interest_change")), float(o.get("lot") or 0)
+                            if pct > -100 and lot > 0:
+                                change[o["type"]] += (oi - oi / (1 + pct / 100.0)) / lot
+                                oi_with_change += oi
+                        except (TypeError, ValueError):
+                            pass
                         if o["type"] == "CE":
                             ce_oi += oi
                         else:
@@ -793,7 +882,10 @@ class NSEBroadMarketFeed:
         if priced < self.INDMONEY_MIN_CHAIN_CONTRACTS or ce_oi <= 0 or pe_oi <= 0:
             return None
         return {"expiry": exp.strftime("%d-%b-%Y"), "pcr": round(pe_oi / ce_oi, 2),
-                "ce_oi_change": None, "pe_oi_change": None}
+                # Only when the broker gave the change for contracts holding 95% of the open interest (it leaves
+                # the figure out for far strikes that barely trade); otherwise unknown
+                "ce_oi_change": int(round(change["CE"])) if oi_with_change >= 0.95 * (ce_oi + pe_oi) else None,
+                "pe_oi_change": int(round(change["PE"])) if oi_with_change >= 0.95 * (ce_oi + pe_oi) else None}
 
     def fetch_broad_market_breadth(self) -> Dict[str, Any]:
         """
@@ -908,6 +1000,14 @@ class NSEBroadMarketFeed:
                             fut_premium_over_fair = None
         except Exception as exc:
             logger.warning("Failed to fetch NSE Nifty futures: %s", exc)
+        if fut_basis is None:
+            # NSE refused: the nearest Nifty future from broker quotes (background, every 60 s)
+            im_fut = self._in_background("indmoney_future", self._fetch_indmoney_future, 60)
+            if im_fut:
+                fut_price, fut_oi = im_fut["price"], im_fut["oi"]
+                fut_basis = round(fut_price - im_fut["spot"], 2)
+                days = max(0, (im_fut["expiry"] - datetime.datetime.now(tz=IST).date()).days)
+                fut_premium_over_fair = round(fut_basis - im_fut["spot"] * CARRY_RATE * days / 365.0, 2)
 
         # Index lookup map
         if not raw_indices:
@@ -942,7 +1042,9 @@ class NSEBroadMarketFeed:
         # Exchange-wide (~2,900 main-board equities) from NSE live analysis; pre-open list before 09:15
         exch = self._in_background("exchange", self._fetch_exchange_breadth, 45)
         universe_name = "All NSE main-board equities (EQ/BE/BZ, ETFs excluded)"
-        if not exch and is_regular_nse_market_open():
+        _now = datetime.datetime.now(tz=IST)
+        after_close = _now.weekday() >= 5 or _now.time() > datetime.time(15, 30)  # e.g. a restart in the evening
+        if not exch and (is_regular_nse_market_open() or after_close):
             # NSE refused: same exchange-wide count from broker quotes (refreshed in the background every 60 s)
             exch = self._in_background("indmoney_breadth", self._fetch_indmoney_breadth, 60)
             if exch:
@@ -983,6 +1085,15 @@ class NSEBroadMarketFeed:
         if True:
             n50_adv = int(nifty_50["advances"]) if nifty_50.get("advances") is not None else (n500_adv if n500_adv > 0 else None)
             n50_dec = int(nifty_50["declines"]) if nifty_50.get("declines") is not None else (n500_dec if n500_dec > 0 else None)
+
+            # Nifty 500 / Midcap 150 / Smallcap 250 counts from the same broker quotes when NSE gives none
+            segs = (exch or {}).get("segments") or {}
+            if not nifty_500 and segs.get("nifty_500"):
+                n500_adv, n500_dec, n500_unc = segs["nifty_500"]
+            if not nifty_mid and segs.get("nifty_midcap"):
+                mid_adv, mid_dec, mid_unc = segs["nifty_midcap"]
+            if not nifty_small and segs.get("nifty_smallcap"):
+                small_adv, small_dec, small_unc = segs["nifty_smallcap"]
 
         # Parse India VIX
         if india_vix_entry:

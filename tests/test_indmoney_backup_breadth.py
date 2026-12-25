@@ -158,3 +158,59 @@ def test_backup_pcr_needs_enough_contracts(monkeypatch):
                         _R(200, FNO_CSV) if url.endswith("/market/instruments")
                         else _R(200, payload={"data": {"NFO_11": {"open_interest": 10}, "NFO_12": {"open_interest": 20}}}))
     assert f._fetch_indmoney_chain_pcr() is None  # 2 contracts < 40
+
+
+def test_index_segment_counts_need_nearly_all_stocks(monkeypatch):
+    data = {"NSE_1": {"live_price": 105, "prev_close": 100}, "NSE_2": {"live_price": 95, "prev_close": 100}}
+    f = _feed(monkeypatch, lambda url: _R(200, payload={"data": data}))
+    monkeypatch.setattr(NSEBroadMarketFeed, "_segments_cache",
+                        {"nifty_500": frozenset(["NSE_1", "NSE_2"]), "nifty_midcap": frozenset(["NSE_1", "NSE_7"])})
+    assert f._fetch_indmoney_breadth()["segments"] == {"nifty_500": [1, 1, 0]}   # midcap: NSE_7 has no price
+
+
+def test_segment_list_file_is_complete():
+    NSEBroadMarketFeed._segments_cache = None
+    lists = NSEBroadMarketFeed._segment_lists()
+    assert {k: len(v) for k, v in lists.items()} == {"nifty_500": 500, "nifty_midcap": 150, "nifty_smallcap": 250}
+    assert lists["nifty_midcap"] <= lists["nifty_500"] and lists["nifty_smallcap"] <= lists["nifty_500"]
+
+
+FNO_LOTS = "EXCH,INSTRUMENT_NAME,SECURITY_ID,TRADING_SYMBOL,EXPIRY_DATE,OPTION_TYPE,LOT_UNITS\n" + "\n".join((
+    "NSE,OPTIDX,11,NIFTY-Dec2099-1-CE,12/29/2099 14:30,CE,65", "NSE,OPTIDX,12,NIFTY-Dec2099-1-PE,12/29/2099 14:30,PE,65",
+    "NSE,FUTIDX,21,NIFTY-Jan2100-FUT,01/25/2100 14:00,XX,65", "NSE,FUTIDX,20,NIFTY-Dec2099-FUT,12/29/2099 14:00,XX,65",
+    "NSE,FUTIDX,22,BANKNIFTY-Dec2099-FUT,12/29/2099 14:00,XX,30"))
+
+
+def test_oi_change_and_nearest_future_in_contracts(monkeypatch):
+    f = NSEBroadMarketFeed()
+    f.auth_client = _Auth()
+    monkeypatch.setattr(NSEBroadMarketFeed, "INDMONEY_MIN_CHAIN_CONTRACTS", 2)
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    q = {"NFO_11": {"open_interest": 13000, "open_interest_change": 100.0},
+         "NFO_12": {"open_interest": 6500, "open_interest_change": -50.0},
+         "NFO_20": {"live_price": 25277.0, "open_interest": 6500}, "NFO_21": {"live_price": 25406.0},
+         "NIDX_40000001": {"live_price": 25280.4}}
+    monkeypatch.setattr(mod.requests, "get", lambda url, params=None, headers=None, timeout=None:
+                        _R(200, FNO_LOTS) if url.endswith("/market/instruments") else _R(200, payload={"data": q}))
+    assert f._fetch_indmoney_future() is None      # contract list not loaded yet
+    got = f._fetch_indmoney_chain_pcr()
+    assert (got["ce_oi_change"], got["pe_oi_change"]) == (100, -100)
+    fut = f._fetch_indmoney_future()
+    assert (fut["price"], fut["spot"], fut["oi"]) == (25277.0, 25280.4, 100)
+
+
+def test_page_has_no_sample_numbers():
+    from pathlib import Path
+    html = (Path(__file__).resolve().parent.parent / "frontend" / "index.html").read_text(encoding="utf-8")
+    for sample in ("1,10,780", "3.53 Billion", "1.20 Cr Contracts", "1.86 Lakh Contracts", "-22.35"):
+        assert sample not in html
+
+
+def test_too_many_requests_is_retried_not_lost(monkeypatch):
+    data = {"NSE_1": {"live_price": 105, "prev_close": 100}, "NSE_2": {"live_price": 95, "prev_close": 100}}
+    answers = [_R(429), _R(200, payload={"data": data})]
+    f = _feed(monkeypatch, lambda url: answers.pop(0) if len(answers) > 1 else answers[0])
+    got = f._fetch_indmoney_breadth()
+    assert (got["advances"], got["declines"]) == (1, 1)
+    monkeypatch.setattr(mod.requests, "get", lambda *a, **k: _R(429))
+    assert f._broker_quotes("http://x", {}).status_code == 429   # gives up after two more tries
