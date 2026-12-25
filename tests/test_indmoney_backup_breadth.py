@@ -214,3 +214,14 @@ def test_too_many_requests_is_retried_not_lost(monkeypatch):
     assert (got["advances"], got["declines"]) == (1, 1)
     monkeypatch.setattr(mod.requests, "get", lambda *a, **k: _R(429))
     assert f._broker_quotes("http://x", {}).status_code == 429   # gives up after two more tries
+
+
+def test_backup_breadth_allowed_outside_preopen():
+    from src.feeds.nse_broad_market_feed import indmoney_breadth_allowed, IST
+    import datetime as dt
+    at = lambda d, h, m: dt.datetime(2026, 12, d, h, m, tzinfo=IST)
+    assert indmoney_breadth_allowed(at(25, 8, 42))     # holiday / weekday morning before the pre-open
+    assert indmoney_breadth_allowed(at(24, 11, 0))     # market hours
+    assert indmoney_breadth_allowed(at(24, 18, 0))     # evening
+    assert indmoney_breadth_allowed(at(26, 9, 5))      # Saturday
+    assert not indmoney_breadth_allowed(at(24, 9, 5))  # weekday pre-open 09:00-09:15

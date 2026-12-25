@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Figures missing since NSE began refusing the server now come from INDmoney: Nifty future (price, basis, open interest), today's change in Nifty option open interest, and Nifty 500 / Midcap 150 / Smallcap 250 advances and declines (stock lists in config/nifty_segments.json; NSE changes them around end of March and September). These three feed the trend score as before; the formula is unchanged.
 - Advance/decline counts no longer go blank after 15:30.
+- All-NSE advances/declines and Nifty 500 / Midcap / Smallcap counts no longer go blank before 09:00 or on exchange holidays (e.g. after a restart on a holiday morning); they show the last session's count from INDmoney. When the market is closed this count refreshes every 5 minutes instead of every minute.
 - When INDmoney says "too many requests", the background counts wait a second and ask again instead of losing the whole count.
 - The page showed old sample numbers (turnover, volume, option and futures open interest, futures basis) when no data came. It now says NO DATA.
 ### Changed

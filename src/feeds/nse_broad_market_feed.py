@@ -105,6 +105,16 @@ def is_regular_nse_market_open(now_dt: Optional[datetime.datetime] = None) -> bo
     return (h == 9 and m >= 15) or (10 <= h < 15) or (h == 15 and m <= 30)
 
 
+def indmoney_breadth_allowed(now_dt: Optional[datetime.datetime] = None) -> bool:
+    """When the exchange-wide count may come from broker quotes: always, except the 09:00-09:15 pre-open on
+    weekdays (prices then are pre-open bids). Before 09:00, after 15:30, on weekends and on exchange holidays
+    the broker quotes give the last session's count, so the page shows it instead of an empty panel."""
+    now = now_dt or datetime.datetime.now(tz=IST)
+    if now.weekday() >= 5:
+        return True
+    return not (datetime.time(9, 0) <= now.time() < datetime.time(9, 15))
+
+
 CARRY_RATE = 0.065  # annual cost of carry used to judge the Nifty futures premium
 
 
@@ -1042,11 +1052,11 @@ class NSEBroadMarketFeed:
         # Exchange-wide (~2,900 main-board equities) from NSE live analysis; pre-open list before 09:15
         exch = self._in_background("exchange", self._fetch_exchange_breadth, 45)
         universe_name = "All NSE main-board equities (EQ/BE/BZ, ETFs excluded)"
-        _now = datetime.datetime.now(tz=IST)
-        after_close = _now.weekday() >= 5 or _now.time() > datetime.time(15, 30)  # e.g. a restart in the evening
-        if not exch and (is_regular_nse_market_open() or after_close):
-            # NSE refused: same exchange-wide count from broker quotes (refreshed in the background every 60 s)
-            exch = self._in_background("indmoney_breadth", self._fetch_indmoney_breadth, 60)
+        if not exch and indmoney_breadth_allowed():
+            # NSE refused: same exchange-wide count from broker quotes (every 60 s in market hours; every 5 minutes
+            # when closed, where the figures no longer move)
+            exch = self._in_background("indmoney_breadth", self._fetch_indmoney_breadth,
+                                       60 if is_regular_nse_market_open() else 300)
             if exch:
                 universe_name = "All NSE main-board equities (EQ, ETFs excluded) - via INDmoney, NSE site unavailable"
         if exch:
