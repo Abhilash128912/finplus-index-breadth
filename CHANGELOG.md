@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased] - 2026-12-25
+### Added
+- INDmoney backup now also recognises NSE's short index names ("Nifty Fin Service", "Nifty Oil and Gas", "Nifty Ind Defence"), so the Fin Services, Oil & Gas and Defence sector rows can show when NSE refuses the server. Display only; no score uses them.
 ### Fixed
 - Figures missing since NSE began refusing the server now come from INDmoney: Nifty future (price, basis, open interest), today's change in Nifty option open interest, and Nifty 500 / Midcap 150 / Smallcap 250 advances and declines (stock lists in config/nifty_segments.json; NSE changes them around end of March and September). These three feed the trend score as before; the formula is unchanged.
 - Advance/decline counts no longer go blank after 15:30.

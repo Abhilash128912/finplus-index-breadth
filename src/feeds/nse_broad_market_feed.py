@@ -689,6 +689,13 @@ class NSEBroadMarketFeed:
         "NIFTY OIL & GAS", "NIFTY HEALTHCARE INDEX", "NIFTY CONSUMER DURABLES", "NIFTY MEDIA",
         "NIFTY INDIA DEFENCE", "NIFTY PSE",
     )
+    # Other spellings of the same index in broker lists (NSE's own short names); "&" is dropped by the name match
+    BACKUP_INDEX_ALIASES = {
+        "NIFTY FIN SERVICE": "NIFTY FINANCIAL SERVICES", "NIFTY FINANCIAL SERVICE": "NIFTY FINANCIAL SERVICES",
+        "FINNIFTY": "NIFTY FINANCIAL SERVICES", "NIFTY FINNIFTY": "NIFTY FINANCIAL SERVICES",
+        "NIFTY OIL AND GAS": "NIFTY OIL & GAS", "NIFTY OIL GAS": "NIFTY OIL & GAS",
+        "NIFTY IND DEFENCE": "NIFTY INDIA DEFENCE", "NIFTY DEFENCE": "NIFTY INDIA DEFENCE",
+    }
 
     @staticmethod
     def _norm_index_name(name: str) -> str:
@@ -701,6 +708,7 @@ class NSEBroadMarketFeed:
         import io
         want = {cls._norm_index_name(n): n for n in cls.BACKUP_INDEX_NAMES}
         want.update({cls._norm_index_name(n.replace(" INDEX", "")): n for n in cls.BACKUP_INDEX_NAMES if n.endswith(" INDEX")})
+        want.update({cls._norm_index_name(a): n for a, n in cls.BACKUP_INDEX_ALIASES.items()})
         out: Dict[str, str] = {}
         for row in csv.DictReader(io.StringIO(text or "")):
             row = {(k or "").strip(): (v or "").strip() for k, v in row.items()}

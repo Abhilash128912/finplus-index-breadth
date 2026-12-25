@@ -115,6 +115,14 @@ def test_parse_documented_three_column_index_file():
     assert got == {"NIFTY IT": "NIDX_40000004", "NIFTY PSU BANK": "NIDX_40000020"}
 
 
+
+def test_parse_index_short_names_for_fin_services_oil_gas_defence():
+    text = ("EXCH,SEGMENT,SECURITY_ID\nNSE,NIFTY FIN SERVICE,40000010\nNSE,NIFTY OIL AND GAS,40000030\n"
+            "NSE,NIFTY IND DEFENCE,40000040\nNSE,NIFTY FINSRV25 50,40000050\n")
+    got = NSEBroadMarketFeed._parse_indmoney_indices(text)
+    assert got == {"NIFTY FINANCIAL SERVICES": "NIDX_40000010", "NIFTY OIL & GAS": "NIDX_40000030",
+                   "NIFTY INDIA DEFENCE": "NIDX_40000040"}
+
 FNO_CSV = (
     "EXCH,SEGMENT,SECURITY_ID,INSTRUMENT_NAME,TRADING_SYMBOL,EXPIRY_DATE,STRIKE_PRICE,OPTION_TYPE\n"
     "NSE,D,11,OPTIDX,NIFTY-Dec2026-25000-CE,12/29/2099 14:30,25000,CE\n"
