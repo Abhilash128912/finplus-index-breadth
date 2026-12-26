@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-26
 ### Added
 - /api/breadth shows `indmoney_index_check`: sector indices not found in INDmoney's index list, with look-alike names from that list, so the missing Fin Services, Oil & Gas and Defence rows can be matched. Diagnostic only.
+- Fin Services sector row from INDmoney (its index list calls it "Nifty Financial"). INDmoney's list has no Oil & Gas or Defence index. Display only.
 ### Fixed
 - `market_status` no longer says "Open" on weekends/holidays when NSE refuses the server.
 

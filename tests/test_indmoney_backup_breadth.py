@@ -239,3 +239,8 @@ def test_index_name_hints_list_lookalike_sector_names():
     text = ("EXCH,SEGMENT,SECURITY_ID\nNSE,NIFTY IT,40000004\nNSE,NIFTY FINSRV25 50,40000050\n"
             "NSE,NIFTY OIL & GAS IDX,40000030\nBSE,BSE OIL,1\n")
     assert NSEBroadMarketFeed._index_name_hints(text) == ["NIFTY FINSRV25 50", "NIFTY OIL & GAS IDX"]
+
+
+def test_parse_indmoney_short_name_nifty_financial():
+    text = "EXCH,SEGMENT,SECURITY_ID\nNSE,Nifty Financial,40000010\n"
+    assert NSEBroadMarketFeed._parse_indmoney_indices(text) == {"NIFTY FINANCIAL SERVICES": "NIDX_40000010"}
