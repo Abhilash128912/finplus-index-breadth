@@ -290,6 +290,12 @@ async def regime_scorecard(days: int = 30):
     return scheduler.regime_log.scorecard(days=max(1, min(days, 365)))
 
 
+@app.get("/api/breadth/ten-day")
+async def breadth_ten_day():
+    """Share of NSE stocks rising over the last 10 trading days. For display only; not used by the score."""
+    return scheduler.breadth_history.summary(scheduler.daily_trend.trading_days())
+
+
 @app.get("/api/btst")
 async def get_btst_status() -> Dict[str, Any]:
     """Returns the current BTST decision (evaluated strictly for Nifty/Sensex with exact ATM options)."""

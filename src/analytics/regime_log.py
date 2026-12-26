@@ -30,6 +30,7 @@ class RegimeLog:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
         self._last = 0.0
+        self.breadth_history = None   # set by the scheduler; display-only 10-day row
         with self._conn() as c:
             c.execute("CREATE TABLE IF NOT EXISTS regime_log (ts REAL PRIMARY KEY, day TEXT, score INTEGER, "
                       "regime TEXT, nifty REAL)")
@@ -55,6 +56,8 @@ class RegimeLog:
                       (ts, now.date().isoformat(), int((result.get("trend") or {}).get("score") or 0),
                        result.get("regime"), float(spot)))
         self._last = ts
+        if self.breadth_history is not None:
+            self.breadth_history.add(now, m.get("broad_market_advances"), m.get("broad_market_declines"))
         self._push_to_archive({"ts": now.isoformat(timespec="seconds"),
                                "score": int((result.get("trend") or {}).get("score") or 0),
                                "regime": result.get("regime"), "nifty": float(spot),
@@ -67,6 +70,8 @@ class RegimeLog:
         import requests
         url = os.getenv("JOURNAL_URL", "https://finplus-trading-journal.onrender.com").rstrip("/") + "/api/archive/regime"
         rows = requests.get(url, params={"days": days}, timeout=60).json()
+        if self.breadth_history is not None:
+            self.breadth_history.add_rows(rows)   # same download, no extra traffic
         added = 0
         with self._lock, self._conn() as c:
             for x in rows:

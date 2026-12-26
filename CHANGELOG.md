@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-12-26
 ### Added
+- "Last 10 Trading Days" row under the all-NSE counts: share of stocks rising over 10 days, the ratio, stronger or weaker than 5 trading days ago, and one bar per day. For information only; the trend score and signals are unchanged. Built from the counts this app already saves in the Journal, using the download it already makes at each restart (new address /api/breadth/ten-day, asked every 10 minutes). A trading day without a believable closing count shows NO DATA and is left out, never filled in; with fewer than 8 counted days the figure says NO DATA.
 - /api/breadth shows `indmoney_index_check`: sector indices not found in INDmoney's index list, with look-alike names from that list, so the missing Fin Services, Oil & Gas and Defence rows can be matched. Diagnostic only.
 - Fin Services sector row from INDmoney (its index list calls it "Nifty Financial"). INDmoney's list has no Oil & Gas or Defence index. Display only.
 ### Fixed

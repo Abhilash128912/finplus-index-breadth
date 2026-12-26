@@ -21,6 +21,7 @@ from finplus_core.utils.logger import get_finplus_logger
 from finplus_index_breadth.analytics.index_btst_engine import IndexBTSTEngine
 from finplus_index_breadth.analytics.market_regime_engine import MarketRegimeEngine
 from finplus_index_breadth.analytics import trend_extras
+from finplus_index_breadth.analytics.breadth_history import BreadthHistory
 from finplus_index_breadth.analytics.daily_trend import DailyTrend
 from finplus_index_breadth.analytics.regime_log import RegimeLog
 from finplus_index_breadth.analytics.vwap_breadth_engine import VWAPBreadthEngine
@@ -90,6 +91,8 @@ class MarketScheduler:
         self.breadth_momentum = trend_extras.BreadthMomentum()
         self.daily_trend = DailyTrend(self.feed.auth_client)
         self.regime_log = RegimeLog()
+        self.breadth_history = BreadthHistory()   # display-only 10-day row, never part of the score
+        self.regime_log.breadth_history = self.breadth_history
 
     def register_listener(self, callback: Callable[[Dict[str, Any]], None]) -> None:
         """Registers a callback for WebSocket streaming."""

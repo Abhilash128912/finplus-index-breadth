@@ -317,6 +317,20 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         </div>
       </div>
 
+      <!-- Last 10 trading days: information only, not part of the trend score -->
+      <div id="ten-day-row" class="mt-4 bg-slate-900/80 p-4 rounded-xl border border-slate-800/80 grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+        <div>
+          <div class="text-xs text-slate-400">Last 10 Trading Days: Stocks Rising</div>
+          <div id="ten-day-value" class="text-2xl font-black mono text-white mt-1">NO DATA</div>
+          <div id="ten-day-change" class="text-xs text-slate-300 mt-1"></div>
+          <div id="ten-day-note" class="text-[10px] text-slate-500 mt-1">For information only. Not used in the trend score.</div>
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-500 mb-1">Share of stocks rising at each day's close. The line marks 50%.</div>
+          <div id="ten-day-bars" class="mono" style="display:flex;gap:4px;"></div>
+        </div>
+      </div>
+
       <!-- Breakdown by Cap Segment (Nifty 500, Midcap, Smallcap) -->
       <div class="mt-6 pt-5 border-t border-slate-800/80 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="p-3 bg-slate-900/50 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
@@ -688,6 +702,43 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       if (pollDue('breadth', wsLive ? 15000 : 0)) pollLiveBreadth();
     }, 3000);
     pollLiveBreadth();
+
+    // Last 10 trading days (display only): asked once on opening, then every 10 minutes while visible
+    const dayName = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    function showTenDays(t) {
+      const el = id => document.getElementById(id);
+      const days = t.days || [], gaps = days.filter(d => d.advances == null);
+      el('ten-day-value').innerHTML = t.rising_pct == null ? 'NO DATA' : `${t.rising_pct.toFixed(0)}% <span class="text-xs text-slate-400" style="white-space:nowrap;">ratio ${t.ratio.toFixed(2)} : 1</span>`;
+      const was = t.before_rising_pct == null ? '' : ` 5 trading days ago (${t.before_rising_pct.toFixed(0)}%)`;
+      el('ten-day-change').textContent = t.rising_pct == null ? `Only ${t.days_counted} of 10 days have a saved closing count.`
+        : t.change === 'STRONGER' ? 'Stronger than' + was : t.change === 'WEAKER' ? 'Weaker than' + was
+        : t.change === 'SAME' ? 'About the same as' + was : '5 trading days ago: NO DATA';
+      const parts = ['For information only. Not used in the trend score.'];
+      if (gaps.length) parts.push(`No closing count for ${gaps.map(d => dayName(d.day)).join(', ')}; left out.`);
+      if (t.as_of_day) parts.push(`Up to ${dayName(t.as_of_day)}${t.as_of_time ? ' ' + t.as_of_time + ' IST' : ''}. Source: ${t.source}.`);
+      el('ten-day-note').textContent = parts.join(' ');
+      el('ten-day-bars').innerHTML = days.map(d => {
+        const none = d.advances == null, p = none ? 0 : d.rising_pct;
+        const bar = none ? '<div style="position:absolute;inset:0;border:1px dashed #64748b;display:flex;align-items:center;justify-content:center;font-size:9px;color:#94a3b8;text-align:center;line-height:1.1;">NO<br>DATA</div>'
+          : `<div style="position:absolute;left:0;right:0;bottom:0;height:${p}%;" class="${p >= 50 ? 'bg-emerald-500' : 'bg-rose-500'}"></div>`;
+        const tip = none ? `${dayName(d.day)}: NO DATA (${d.reason})` : `${dayName(d.day)} ${d.at}: ${d.advances} rising, ${d.declines} falling`;
+        return `<div style="flex:1 1 0;min-width:0;text-align:center;" title="${tip}"><div style="font-size:10px;" class="text-slate-300">${none ? '–' : p.toFixed(0) + '%'}</div>`
+          + `<div style="position:relative;height:56px;">${bar}${none ? '' : '<div style="position:absolute;left:0;right:0;top:50%;border-top:1px dashed #94a3b8;"></div>'}</div>`
+          + `<div style="font-size:9px;" class="text-slate-500">${dayName(d.day)}</div></div>`;
+      }).join('');
+    }
+    let tenDayRetries = 0;
+    async function pollTenDays() {
+      try {
+        const r = await fetch('/api/breadth/ten-day', { cache: 'no-store' });
+        if (!r.ok) return;
+        const t = await r.json();
+        showTenDays(t);
+        if (t.rising_pct == null && tenDayRetries++ < 5) setTimeout(pollTenDays, 60000);   // just after a restart
+      } catch (e) { console.warn('10-day row:', e); }
+    }
+    pollTenDays();
+    setInterval(() => { if (!document.hidden) pollTenDays(); }, 600000);
     // Hidden tab (no floater): close the live socket; visible again: reconnect and refresh at once
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -696,6 +747,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         __lastPoll = {};
         if (wsPaused) { wsPaused = false; initWebSocket(); }
         pollLiveBreadth();
+        pollTenDays();
         if (typeof pollIndexLive === 'function') pollIndexLive();
       }
     });

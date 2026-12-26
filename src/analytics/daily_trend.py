@@ -184,6 +184,11 @@ class DailyTrend:
         except Exception as exc:
             logger.warning("Nifty daily candles failed: %s", exc)
 
+    def trading_days(self) -> List[str]:
+        """Dates of the completed Nifty daily candles already loaded (the real trading days)."""
+        return [datetime.datetime.fromtimestamp(c["ts"] / 1000.0 if c["ts"] > 1e11 else c["ts"], IST).date().isoformat()
+                for c in self._candles]
+
     def evaluate(self) -> Dict[str, Any]:
         now = time.time()
         stale = now - self._ts >= self.REFRESH_SECONDS or not self._candles
