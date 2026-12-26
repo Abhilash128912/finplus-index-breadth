@@ -233,3 +233,9 @@ def test_backup_breadth_allowed_outside_preopen():
     assert indmoney_breadth_allowed(at(24, 18, 0))     # evening
     assert indmoney_breadth_allowed(at(26, 9, 5))      # Saturday
     assert not indmoney_breadth_allowed(at(24, 9, 5))  # weekday pre-open 09:00-09:15
+
+
+def test_index_name_hints_list_lookalike_sector_names():
+    text = ("EXCH,SEGMENT,SECURITY_ID\nNSE,NIFTY IT,40000004\nNSE,NIFTY FINSRV25 50,40000050\n"
+            "NSE,NIFTY OIL & GAS IDX,40000030\nBSE,BSE OIL,1\n")
+    assert NSEBroadMarketFeed._index_name_hints(text) == ["NIFTY FINSRV25 50", "NIFTY OIL & GAS IDX"]

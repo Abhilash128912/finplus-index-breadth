@@ -724,6 +724,24 @@ class NSEBroadMarketFeed:
                     break
         return out
 
+    INDEX_HINT_WORDS = ("FIN", "OIL", "GAS", "DEFENCE", "DEFENSE")
+
+    @classmethod
+    def _index_name_hints(cls, text: str) -> List[str]:
+        """Index names in the broker's list that look like the sectors still missing (shown in /api/breadth)."""
+        import csv
+        import io
+        hints: List[str] = []
+        for row in csv.DictReader(io.StringIO(text or "")):
+            row = {(k or "").strip(): (v or "").strip() for k, v in row.items()}
+            if row.get("EXCH") and row.get("EXCH") != "NSE":
+                continue
+            for col in ("SEGMENT", "TRADING_SYMBOL", "SYMBOL_NAME", "INSTRUMENT_NAME", "CUSTOM_SYMBOL"):
+                name = row.get(col, "")
+                if name and any(w in name.upper() for w in cls.INDEX_HINT_WORDS) and name not in hints:
+                    hints.append(name)
+        return hints[:40]
+
     def _indmoney_index_codes(self, headers: Dict[str, str]) -> Dict[str, str]:
         now = time.time()
         cached = self.__dict__.get("_im_index_codes")
@@ -736,6 +754,11 @@ class NSEBroadMarketFeed:
             if r.status_code == 200:
                 found = self._parse_indmoney_indices(r.text)
                 codes.update(found)  # the broker's own index list wins over the built-in codes
+                missing = [n for n in self.BACKUP_INDEX_NAMES if n not in codes]
+                self.indmoney_index_check = {"missing": missing,
+                                             "name_hints": self._index_name_hints(r.text) if missing else []}
+            else:
+                self.indmoney_index_check = {"error": f"index list HTTP {r.status_code}"}
         except Exception as exc:
             logger.info("INDmoney index list unavailable: %s", exc)
         self._im_index_codes = (now, codes)
@@ -1278,9 +1301,11 @@ class NSEBroadMarketFeed:
             "last_errors": dict(self.last_errors),
             "nse_http": dict(self.__dict__.get("nse_http", {})),
             "vix_sectors_source": self.__dict__.get("vix_sectors_source"),
+            # Sector indices not found in INDmoney's index list, with look-alike names there (diagnostic only)
+            "indmoney_index_check": self.__dict__.get("indmoney_index_check"),
             # When the data was in hand (end of collection), so a slow cycle is not mistaken for stale data
             "fetch_time": time.time(),
-            "market_status": market_state.get("marketStatus", "Open"),
+            "market_status": market_state.get("marketStatus") or ("Open" if is_market_open else "Closed"),
             "trade_date": market_state.get("tradeDate", ""),
             "nifty_spot": parsed_spot,
             "nifty_previous_close": p_close,
