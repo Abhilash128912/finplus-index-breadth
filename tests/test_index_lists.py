@@ -50,3 +50,9 @@ def test_breadth_answer_carries_the_list_date():
     out = VWAPBreadthEngine.analyze_index_breadth(quotes, "NIFTY")
     assert out["index_list"]["weights_as_of"] == json.loads((CONFIG / "index_lists.json").read_text())["NIFTY"]["weights_as_of"]
     assert out["heavyweights_above_vwap_ratio"] == "5/5" and out["wabi_score"] == 1.0
+
+
+def test_every_name_the_app_uses_finds_its_own_list():
+    for name in ("NIFTY", "NIFTY 50", "SENSEX", "SENSEX 30"):
+        own = "NSE Indices" if "NIFTY" in name else "BSE list, NSE free-float values"
+        assert list_info(name)["source"] == own

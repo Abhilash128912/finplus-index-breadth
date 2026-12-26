@@ -29,9 +29,14 @@ _INFO = _load("index_lists.json")
 _TOP: Dict[str, List[str]] = {}
 
 
+def _key(index_name: str) -> str:
+    """The app calls the indices NIFTY, NIFTY 50, SENSEX or SENSEX 30."""
+    return "SENSEX" if "SENSEX" in index_name.upper() else "NIFTY"
+
+
 def top_five(index_name: str) -> List[str]:
     """The five largest stocks by weight, taken from the list itself."""
-    key = "NIFTY" if index_name.upper() == "NIFTY" else "SENSEX"
+    key = _key(index_name)
     if key not in _TOP:
         stocks = _load("nifty50_scrip_map.json" if key == "NIFTY" else "sensex30_scrip_map.json")
         _TOP[key] = sorted(stocks, key=lambda s: -float(stocks[s]["weight"]))[:5]
@@ -40,7 +45,7 @@ def top_five(index_name: str) -> List[str]:
 
 def list_info(index_name: str, today: Optional[datetime.date] = None) -> Dict[str, Any]:
     """Date, source and age of an index list. No readable date counts as old."""
-    x = _INFO.get("NIFTY" if index_name.upper() == "NIFTY" else "SENSEX") or {}
+    x = _INFO.get(_key(index_name)) or {}
     today = today or datetime.datetime.now(IST).date()
     try:
         age: Optional[int] = (today - datetime.date.fromisoformat(x["weights_as_of"])).days
