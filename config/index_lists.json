@@ -1,0 +1,17 @@
+{
+  "NIFTY": {
+    "weights_as_of": "2026-11-30",
+    "list_checked_on": "2026-12-26",
+    "source": "NSE Indices",
+    "source_url": "https://www.niftyindices.com/Market_Capitalisation_Weightage_Beta_for_NIFTY_50_And_NIFTY_Next_50/mcwb_nov26.zip",
+    "weights_note": "Official weights from the NSE Indices monthly file."
+  },
+  "SENSEX": {
+    "weights_as_of": "2026-11-30",
+    "list_checked_on": "2026-12-26",
+    "source": "BSE list, NSE free-float values",
+    "source_url": "https://www.bseindices.com/constituents/code/16",
+    "check_url": "https://www.bseindices.com/Downloads/Factsheet/Factsheet_BSESENSEX_Nov2026.pdf",
+    "weights_note": "BSE publishes only the ten largest weights (30 Nov 2026 factsheet). All 30 are worked out from the free-float values in the NSE file. For the 30 November list, the ten published ones agree within 0.1."
+  }
+}

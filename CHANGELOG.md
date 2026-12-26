@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-12-26 - official index lists
+### Fixed
+- The Nifty 50 and Sensex stock lists and weights were typed in on 8 November 2026 and were already out of date. Replaced with the current lists: Nifty from the NSE Indices November 2026 file, Sensex list from BSE Index Services. BSE publishes only the ten largest weights, so all 30 are worked out from NSE's free-float values (the ten published ones agree within 0.1).
+- The five large stocks in the score are now taken from the list itself: HDFC Bank, ICICI Bank, Reliance, Bharti Airtel and L&T (Infosys and ITC are no longer among them).
+### Added
+- `index_list` in the Nifty and Sensex figures of /api/breadth: date, source and age of the list. The page shows the date and says OLD STOCK LIST when the weights are more than 45 days old.
+
 ## [Unreleased] - 2026-12-26
 ### Added
 - /api/breadth shows `indmoney_index_check`: sector indices not found in INDmoney's index list, with look-alike names from that list, so the missing Fin Services, Oil & Gas and Defence rows can be matched. Diagnostic only.

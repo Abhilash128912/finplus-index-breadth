@@ -24,8 +24,10 @@ logger = get_finplus_logger("VWAPBreadthEngine")
 
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
-TOP_5_NIFTY_HEAVYWEIGHTS = ["HDFCBANK", "RELIANCE", "ICICIBANK", "INFY", "ITC"]
-TOP_5_SENSEX_HEAVYWEIGHTS = ["HDFCBANK", "RELIANCE", "ICICIBANK", "INFY", "ITC"]
+try:
+    from src.analytics.index_lists import list_info, top_five
+except ImportError:  # pragma: no cover - package import path
+    from finplus_index_breadth.src.analytics.index_lists import list_info, top_five
 
 
 class VWAPBreadthEngine:
@@ -61,11 +63,7 @@ class VWAPBreadthEngine:
         sum_pct_change = 0.0
 
         heavyweights_status: Dict[str, str] = {}
-        target_heavyweights = (
-            TOP_5_NIFTY_HEAVYWEIGHTS
-            if index_name.upper() == "NIFTY"
-            else TOP_5_SENSEX_HEAVYWEIGHTS
-        )
+        target_heavyweights = top_five(index_name)
 
         for q in quotes:
             sym = q["symbol"]
@@ -142,6 +140,7 @@ class VWAPBreadthEngine:
             "avg_change_pct": avg_change_pct,
             "heavyweights": heavyweights_status,
             "heavyweights_above_vwap_ratio": f"{heavyweights_above_count}/{len(target_heavyweights)}",
+            "index_list": list_info(index_name),
             "regime": regime,
             "sentiment": sentiment,
             "constituents_sample": quotes[:8],

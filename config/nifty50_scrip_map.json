@@ -1,252 +1,252 @@
 {
   "HDFCBANK": {
     "security_id": "1333",
-    "weight": 11.45,
+    "weight": 11.09,
     "scrip_code": "NSE_1333"
-  },
-  "RELIANCE": {
-    "security_id": "2885",
-    "weight": 9.18,
-    "scrip_code": "NSE_2885"
   },
   "ICICIBANK": {
     "security_id": "4963",
-    "weight": 7.82,
+    "weight": 9.99,
     "scrip_code": "NSE_4963"
   },
-  "INFY": {
-    "security_id": "1594",
-    "weight": 5.48,
-    "scrip_code": "NSE_1594"
-  },
-  "ITC": {
-    "security_id": "1660",
-    "weight": 4.12,
-    "scrip_code": "NSE_1660"
-  },
-  "TCS": {
-    "security_id": "11536",
-    "weight": 3.95,
-    "scrip_code": "NSE_11536"
-  },
-  "LT": {
-    "security_id": "11483",
-    "weight": 3.86,
-    "scrip_code": "NSE_11483"
+  "RELIANCE": {
+    "security_id": "2885",
+    "weight": 7.65,
+    "scrip_code": "NSE_2885"
   },
   "BHARTIARTL": {
     "security_id": "10604",
-    "weight": 3.74,
+    "weight": 5.4,
     "scrip_code": "NSE_10604"
+  },
+  "LT": {
+    "security_id": "11483",
+    "weight": 4.07,
+    "scrip_code": "NSE_11483"
+  },
+  "SBIN": {
+    "security_id": "3045",
+    "weight": 3.98,
+    "scrip_code": "NSE_3045"
+  },
+  "INFY": {
+    "security_id": "1594",
+    "weight": 3.46,
+    "scrip_code": "NSE_1594"
   },
   "AXISBANK": {
     "security_id": "5900",
-    "weight": 3.32,
+    "weight": 3.31,
     "scrip_code": "NSE_5900"
   },
   "KOTAKBANK": {
     "security_id": "1922",
-    "weight": 2.85,
+    "weight": 3.12,
     "scrip_code": "NSE_1922"
-  },
-  "SBIN": {
-    "security_id": "3045",
-    "weight": 2.78,
-    "scrip_code": "NSE_3045"
   },
   "M&M": {
     "security_id": "2031",
-    "weight": 2.54,
+    "weight": 2.59,
     "scrip_code": "NSE_2031"
   },
   "BAJFINANCE": {
     "security_id": "317",
-    "weight": 2.15,
+    "weight": 2.48,
     "scrip_code": "NSE_317"
   },
-  "MARUTI": {
-    "security_id": "10999",
-    "weight": 1.88,
-    "scrip_code": "NSE_10999"
+  "ITC": {
+    "security_id": "1660",
+    "weight": 2.48,
+    "scrip_code": "NSE_1660"
   },
-  "HCLTECH": {
-    "security_id": "7229",
-    "weight": 1.76,
-    "scrip_code": "NSE_7229"
+  "ETERNAL": {
+    "security_id": "5097",
+    "weight": 2.29,
+    "scrip_code": "NSE_5097"
+  },
+  "TCS": {
+    "security_id": "11536",
+    "weight": 2.2,
+    "scrip_code": "NSE_11536"
   },
   "SUNPHARMA": {
     "security_id": "3351",
-    "weight": 1.68,
+    "weight": 1.73,
     "scrip_code": "NSE_3351"
   },
   "TITAN": {
     "security_id": "3506",
-    "weight": 1.62,
+    "weight": 1.61,
     "scrip_code": "NSE_3506"
   },
-  "TATAMOTORS": {
-    "security_id": "3456",
+  "HINDUNILVR": {
+    "security_id": "1394",
     "weight": 1.58,
-    "scrip_code": "NSE_3456"
+    "scrip_code": "NSE_1394"
   },
-  "ASIANPAINT": {
-    "security_id": "236",
-    "weight": 1.45,
-    "scrip_code": "NSE_236"
+  "MARUTI": {
+    "security_id": "10999",
+    "weight": 1.49,
+    "scrip_code": "NSE_10999"
+  },
+  "BSE": {
+    "security_id": "19585",
+    "weight": 1.37,
+    "scrip_code": "NSE_19585"
   },
   "NTPC": {
     "security_id": "11630",
-    "weight": 1.42,
-    "scrip_code": "NSE_11630"
-  },
-  "POWERGRID": {
-    "security_id": "14977",
-    "weight": 1.38,
-    "scrip_code": "NSE_14977"
-  },
-  "TATASTEEL": {
-    "security_id": "3499",
     "weight": 1.32,
-    "scrip_code": "NSE_3499"
+    "scrip_code": "NSE_11630"
   },
   "ULTRACEMCO": {
     "security_id": "11532",
-    "weight": 1.25,
+    "weight": 1.26,
     "scrip_code": "NSE_11532"
   },
-  "BAJAJFINSV": {
-    "security_id": "16675",
-    "weight": 1.18,
-    "scrip_code": "NSE_16675"
+  "HCLTECH": {
+    "security_id": "7229",
+    "weight": 1.25,
+    "scrip_code": "NSE_7229"
   },
-  "COALINDIA": {
-    "security_id": "20374",
-    "weight": 1.05,
-    "scrip_code": "NSE_20374"
+  "BEL": {
+    "security_id": "383",
+    "weight": 1.22,
+    "scrip_code": "NSE_383"
   },
-  "ONGC": {
-    "security_id": "2475",
-    "weight": 1.02,
-    "scrip_code": "NSE_2475"
+  "ADANIPORTS": {
+    "security_id": "15083",
+    "weight": 1.2,
+    "scrip_code": "NSE_15083"
+  },
+  "TATASTEEL": {
+    "security_id": "3499",
+    "weight": 1.14,
+    "scrip_code": "NSE_3499"
+  },
+  "HINDALCO": {
+    "security_id": "1363",
+    "weight": 1.11,
+    "scrip_code": "NSE_1363"
+  },
+  "SHRIRAMFIN": {
+    "security_id": "4306",
+    "weight": 1.09,
+    "scrip_code": "NSE_4306"
+  },
+  "INDIGO": {
+    "security_id": "11195",
+    "weight": 1.06,
+    "scrip_code": "NSE_11195"
   },
   "JSWSTEEL": {
     "security_id": "11723",
-    "weight": 0.98,
+    "weight": 1.06,
     "scrip_code": "NSE_11723"
   },
-  "NESTLEIND": {
-    "security_id": "17963",
-    "weight": 0.95,
-    "scrip_code": "NSE_17963"
+  "POWERGRID": {
+    "security_id": "14977",
+    "weight": 1.05,
+    "scrip_code": "NSE_14977"
   },
   "GRASIM": {
     "security_id": "1232",
-    "weight": 0.92,
+    "weight": 1.01,
     "scrip_code": "NSE_1232"
   },
   "TECHM": {
     "security_id": "13538",
-    "weight": 0.89,
+    "weight": 1.0,
     "scrip_code": "NSE_13538"
   },
-  "ADANIENT": {
-    "security_id": "25",
-    "weight": 0.88,
-    "scrip_code": "NSE_25"
-  },
-  "HINDUNILVR": {
-    "security_id": "1394",
-    "weight": 0.86,
-    "scrip_code": "NSE_1394"
-  },
-  "WIPRO": {
-    "security_id": "3787",
-    "weight": 0.82,
-    "scrip_code": "NSE_3787"
-  },
-  "ADANIPORTS": {
-    "security_id": "15083",
-    "weight": 0.8,
-    "scrip_code": "NSE_15083"
-  },
-  "HINDALCO": {
-    "security_id": "1363",
-    "weight": 0.78,
-    "scrip_code": "NSE_1363"
-  },
-  "CIPLA": {
-    "security_id": "694",
-    "weight": 0.75,
-    "scrip_code": "NSE_694"
-  },
-  "DIVISLAB": {
-    "security_id": "10940",
-    "weight": 0.72,
-    "scrip_code": "NSE_10940"
-  },
-  "APOLLOHOSP": {
-    "security_id": "157",
-    "weight": 0.7,
-    "scrip_code": "NSE_157"
-  },
-  "BPCL": {
-    "security_id": "526",
-    "weight": 0.68,
-    "scrip_code": "NSE_526"
-  },
-  "DRREDDY": {
-    "security_id": "881",
-    "weight": 0.65,
-    "scrip_code": "NSE_881"
-  },
-  "EICHERMOT": {
-    "security_id": "910",
-    "weight": 0.62,
-    "scrip_code": "NSE_910"
-  },
-  "BRITANNIA": {
-    "security_id": "547",
-    "weight": 0.6,
-    "scrip_code": "NSE_547"
-  },
-  "TATACONSUM": {
-    "security_id": "3432",
-    "weight": 0.58,
-    "scrip_code": "NSE_3432"
+  "ASIANPAINT": {
+    "security_id": "236",
+    "weight": 0.95,
+    "scrip_code": "NSE_236"
   },
   "BAJAJ-AUTO": {
     "security_id": "16669",
-    "weight": 0.55,
+    "weight": 0.95,
     "scrip_code": "NSE_16669"
   },
-  "HEROMOTOCO": {
-    "security_id": "1348",
-    "weight": 0.52,
-    "scrip_code": "NSE_1348"
+  "EICHERMOT": {
+    "security_id": "910",
+    "weight": 0.92,
+    "scrip_code": "NSE_910"
   },
-  "SHRIRAMFIN": {
-    "security_id": "4306",
-    "weight": 0.5,
-    "scrip_code": "NSE_4306"
+  "BAJAJFINSV": {
+    "security_id": "16675",
+    "weight": 0.91,
+    "scrip_code": "NSE_16675"
   },
   "TRENT": {
     "security_id": "1964",
-    "weight": 0.48,
+    "weight": 0.91,
     "scrip_code": "NSE_1964"
   },
-  "BEL": {
-    "security_id": "383",
-    "weight": 0.46,
-    "scrip_code": "NSE_383"
+  "NESTLEIND": {
+    "security_id": "17963",
+    "weight": 0.79,
+    "scrip_code": "NSE_17963"
   },
-  "INDUSINDBK": {
-    "security_id": "5258",
-    "weight": 0.44,
-    "scrip_code": "NSE_5258"
+  "COALINDIA": {
+    "security_id": "20374",
+    "weight": 0.78,
+    "scrip_code": "NSE_20374"
+  },
+  "APOLLOHOSP": {
+    "security_id": "157",
+    "weight": 0.77,
+    "scrip_code": "NSE_157"
+  },
+  "ADANIENT": {
+    "security_id": "25",
+    "weight": 0.74,
+    "scrip_code": "NSE_25"
+  },
+  "ONGC": {
+    "security_id": "2475",
+    "weight": 0.72,
+    "scrip_code": "NSE_2475"
   },
   "SBILIFE": {
     "security_id": "21808",
-    "weight": 0.42,
+    "weight": 0.7,
     "scrip_code": "NSE_21808"
+  },
+  "DRREDDY": {
+    "security_id": "881",
+    "weight": 0.69,
+    "scrip_code": "NSE_881"
+  },
+  "CIPLA": {
+    "security_id": "694",
+    "weight": 0.68,
+    "scrip_code": "NSE_694"
+  },
+  "MAXHEALTH": {
+    "security_id": "22377",
+    "weight": 0.65,
+    "scrip_code": "NSE_22377"
+  },
+  "JIOFIN": {
+    "security_id": "18143",
+    "weight": 0.61,
+    "scrip_code": "NSE_18143"
+  },
+  "TATACONSUM": {
+    "security_id": "3432",
+    "weight": 0.6,
+    "scrip_code": "NSE_3432"
+  },
+  "HDFCLIFE": {
+    "security_id": "467",
+    "weight": 0.53,
+    "scrip_code": "NSE_467"
+  },
+  "TMPV": {
+    "security_id": "3456",
+    "weight": 0.45,
+    "scrip_code": "NSE_3456"
   }
 }

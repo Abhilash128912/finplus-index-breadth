@@ -483,6 +483,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         <div class="grid grid-cols-5 gap-2 text-xs mono text-center" id="hw-pills-box">
           <!-- Dynamically populated -->
         </div>
+        <div id="nifty-list-note" class="mt-3 text-[11px] text-slate-400"></div>
       </div>
     </div>
 
@@ -525,6 +526,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       <div class="pt-4 border-t border-slate-800/80 text-xs text-slate-400 leading-relaxed" id="divergence-warning-box">
         <!-- Dynamically populated -->
       </div>
+      <div id="sensex-list-note" class="mt-3 text-[11px] text-slate-400"></div>
     </div>
 
   </section>
@@ -699,6 +701,18 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         if (typeof pollIndexLive === 'function') pollIndexLive();
       }
     });
+
+    // Date and source of the stock list and weights; a warning when they are old
+    function showListNote(id, info) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const day = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'NO DATA';
+      const old = !info || info.is_old;
+      el.className = `mt-3 text-[11px] ${old ? 'text-amber-300 font-bold' : 'text-slate-400'}`;
+      el.textContent = !info ? 'Stock list date: NO DATA'
+        : `${old ? 'OLD STOCK LIST, needs an update. ' : ''}Stock list checked ${day(info.list_checked_on)}. Weights as of ${day(info.weights_as_of)}. Source: ${info.source || 'NO DATA'}.`;
+      el.title = (info && info.weights_note) || '';
+    }
 
     function updateUI(data) {
       if (!data) return;
@@ -1155,6 +1169,8 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           `;
         }
       }
+      showListNote('nifty-list-note', nifty.index_list);
+      showListNote('sensex-list-note', (data.sensex || {}).index_list);
       const hwBadge = document.getElementById('hw-ratio-badge');
       if (hwBadge) hwBadge.textContent = `${nifty.heavyweights_above_vwap_ratio || '--'} Above VWAP`;
 
