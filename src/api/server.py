@@ -200,6 +200,9 @@ async def get_breadth_data() -> Dict[str, Any]:
     nifty = dict(scheduler.latest_nifty_breadth) if scheduler.latest_nifty_breadth else {}
     sensex = dict(scheduler.latest_sensex_breadth) if scheduler.latest_sensex_breadth else {}
 
+    btst = getattr(scheduler, "latest_btst_result", None) or {}
+    velocity = getattr(scheduler, "latest_velocity", None) or {}
+
     # Dynamically verify data age based on wall-clock time
     fetch_time = bm.get("fetch_time")
     if fetch_time:
@@ -215,8 +218,18 @@ async def get_breadth_data() -> Dict[str, Any]:
             regime["regime"] = "UNKNOWN"
             regime["data_status"] = "STALE"
             if "trend" in regime:
+                regime["trend"] = {**regime["trend"], "color": "gray", "score_label": "-- / 100",
+                                   "description": "No fresh market data, so there is no trend call."}
                 regime["trend"]["code"] = "UNKNOWN"
                 regime["trend"]["label"] = f"UNKNOWN (NO FRESH DATA FOR {int(real_age)}s)"
+            # Old advice must not stay on screen next to an UNKNOWN trend
+            for key, action in (("equities_directive", "AVOID TRADING / NO RELIABLE DATA"),
+                                ("options_directive", "DO NOT BUY OPTIONS (NO RELIABLE DATA)")):
+                if key in regime:
+                    regime[key] = {"action": action, "badge": "NO TRADE (UNKNOWN)", "color": "gray",
+                                   "guidance": "No fresh market data, so no guidance is given."}
+            btst = {}
+            velocity = {}
             nifty["status"] = "STALE"
             sensex["status"] = "STALE"
 
@@ -228,7 +241,8 @@ async def get_breadth_data() -> Dict[str, Any]:
         "market_regime": regime,
         # The page polls this every 3 s; without the BTST result it fell back to placeholder
         # veto text and an empty gate list, wiping what the live socket had shown.
-        "btst": getattr(scheduler, "latest_btst_result", None) or {},
+        "btst": btst,
+        "breadth_velocity": velocity,
         "last_refresh_error": getattr(scheduler, "last_refresh_error", None),
     }
 
@@ -319,6 +333,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         "sensex": scheduler.latest_sensex_breadth,
         "market_regime": scheduler.latest_regime_result,
         "btst": scheduler.latest_btst_result,
+        "breadth_velocity": scheduler.latest_velocity,
     }
     await websocket.send_text(json.dumps(initial_data))
 

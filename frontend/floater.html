@@ -48,9 +48,9 @@
     .idx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
     .card-chg { font-size: 10px; font-family: monospace; font-weight: bold; margin-top: 1px; }
     .footer-pill {
-      background: #4c0519;
-      color: #fecdd3;
-      border: 1px solid #e11d48;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
       text-align: center;
       padding: 4px;
       border-radius: 6px;
@@ -130,31 +130,31 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
   <div class="hud">
     <div class="header">
       <div class="brand">⨁ Crestora Intraday HUD</div>
-      <div id="clock" style="color:#94a3b8; font-family: monospace;">--:--:--</div>
+      <div id="clock" style="color:#94a3b8; font-family: monospace;">NO DATA</div>
     </div>
     
     <div class="idx-row">
-      <div class="card-item"><div class="card-label">NIFTY 50</div><div id="nifty-px" class="card-val">--</div><div id="nifty-chg" class="card-chg">--</div></div>
-      <div class="card-item"><div class="card-label">SENSEX</div><div id="sensex-px" class="card-val">--</div><div id="sensex-chg" class="card-chg">--</div></div>
+      <div class="card-item"><div class="card-label">NIFTY 50</div><div id="nifty-px" class="card-val">NO DATA</div><div id="nifty-chg" class="card-chg"></div></div>
+      <div class="card-item"><div class="card-label">SENSEX</div><div id="sensex-px" class="card-val">NO DATA</div><div id="sensex-chg" class="card-chg"></div></div>
     </div>
 
     <div class="grid-3">
       <div class="card-item">
         <div class="card-label">TREND</div>
-        <div id="trend-val" class="card-val" style="color:#f59e0b;">CHOPPY</div>
+        <div id="trend-val" class="card-val" style="color:#94a3b8;">NO DATA</div>
       </div>
       <div class="card-item">
         <div class="card-label">EQUITIES</div>
-        <div id="equity-val" class="card-val" style="color:#f59e0b;">AVOID BUYS</div>
+        <div id="equity-val" class="card-val" style="color:#94a3b8;">NO DATA</div>
       </div>
       <div class="card-item">
         <div class="card-label">OPTIONS</div>
-        <div id="option-val" class="card-val" style="color:#f43f5e;">NO OPTIONS</div>
+        <div id="option-val" class="card-val" style="color:#94a3b8;">NO DATA</div>
       </div>
     </div>
 
     <div id="footer-banner" class="footer-pill">
-      NSE 2,266 Stocks (ADR 0.50 : 1) • 3:10 PM BTST: HOLD CASH
+      NSE ADR: NO DATA • BTST: NO DATA
     </div>
   </div>
 
@@ -181,55 +181,46 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       return true;
     }
 
+    // Anything missing or older than 2 minutes in market hours is shown as NO DATA, never as a default value
+    const ND = 'NO DATA', SHORT_TREND = { STRONG_UPTREND: 'STRONG UP', UPTREND: 'UPTREND', CHOPPY: 'CHOPPY', CHOPPY_DIVERGENT: 'MIXED', DOWNTREND: 'DOWNTREND', STRONG_DOWNTREND: 'STRONG DOWN' };
+    let last = null, ageAtReceipt = 0, receivedAt = 0;
+    function regularHoursIST() {
+      const n = new Date(Date.now() + (330 + new Date().getTimezoneOffset()) * 60000);
+      const d = n.getDay(), m = n.getHours() * 60 + n.getMinutes();
+      return d >= 1 && d <= 5 && m >= 555 && m <= 930;
+    }
+    function draw() {
+      const old = last && regularHoursIST() && ageAtReceipt + (Date.now() - receivedAt) / 1000 > 120;
+      const data = last && !old ? last : {};
+      const r = data.market_regime || {}, trend = r.trend || {}, eq = r.equities_directive || {}, opt = r.options_directive || {};
+      const root = data.broad_market || {}, adr = (root.broad_market || {}).advance_decline_ratio, b = data.btst || {};
+      const colour = c => ({ emerald: '#10b981', rose: '#f43f5e', amber: '#f59e0b' }[c] || '#94a3b8');
+      const show = (id, text, c) => { const e = document.getElementById(id); e.textContent = text; if (c) e.style.color = c; };
+      show('clock', last && last.broad_market.timestamp ? (old ? 'OLD: ' : 'Data ') + new Date(last.broad_market.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : ND);
+      show('trend-val', SHORT_TREND[trend.code] || (trend.label === 'MARKET CLOSED' ? 'CLOSED' : ND), colour(trend.color));
+      show('equity-val', eq.badge || ND, colour(eq.color));
+      show('option-val', opt.badge || ND, colour(opt.color));
+      const btst = !b.status || b.data_status === 'NO_DATA' ? ND : b.status === 'BTST_QUALIFIED' && b.is_qualified ? 'CALL QUALIFIED' : 'HOLD CASH';
+      show('footer-banner', `NSE ADR: ${adr == null ? ND : adr + ' : 1'} • BTST: ${btst}`);
+    }
     async function update() {
       try {
         const res = await fetch('/api/breadth?_t=' + Date.now(), {
           cache: 'no-store',
           headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
         });
-        const data = await res.json();
-        const regime = data.market_regime || {};
-        const trend = regime.trend || {};
-        const eqDir = regime.equities_directive || {};
-        const optDir = regime.options_directive || {};
-        const bm = data.broad_market && data.broad_market.broad_market ? data.broad_market.broad_market : {};
-
-        document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
-
-        const trendEl = document.getElementById('trend-val');
-        trendEl.textContent = trend.label ? trend.label.split(' ')[0] : 'CHOPPY';
-        trendEl.style.color = trend.color === 'emerald' ? '#10b981' : (trend.color === 'rose' ? '#f43f5e' : '#f59e0b');
-
-        const eqEl = document.getElementById('equity-val');
-        eqEl.textContent = eqDir.badge || 'SIT CASH';
-        eqEl.style.color = eqDir.color === 'emerald' ? '#10b981' : (eqDir.color === 'rose' ? '#f43f5e' : '#f59e0b');
-
-        const optEl = document.getElementById('option-val');
-        optEl.textContent = optDir.badge ? (optDir.badge.includes('DO NOT') ? 'NO OPTIONS' : optDir.badge) : 'NO OPTIONS';
-        optEl.style.color = optDir.color === 'emerald' ? '#10b981' : (optDir.color === 'rose' ? '#f43f5e' : '#f59e0b');
-
-        const adr = bm.advance_decline_ratio || 0.50;
-        const banner = document.getElementById('footer-banner');
-        if (trend.color === 'emerald') {
-          banner.style.background = '#064e3b';
-          banner.style.color = '#a7f3d0';
-          banner.style.borderColor = '#059669';
-          banner.textContent = `NSE: ADR ${adr}:1 (BULLISH) • BTST: WATCH CALLS`;
-        } else if (trend.color === 'rose') {
-          banner.style.background = '#4c0519';
-          banner.style.color = '#fecdd3';
-          banner.style.borderColor = '#e11d48';
-          banner.textContent = `NSE: ADR ${adr}:1 (BEARISH) • BTST: HOLD CASH`;
-        } else {
-          banner.style.background = '#451a03';
-          banner.style.color = '#fde68a';
-          banner.style.borderColor = '#d97706';
-          banner.textContent = `NSE: ADR ${adr}:1 (DIVERGENT) • BTST: HOLD CASH`;
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json(), bm = data.broad_market || {};
+        if (bm.fetch_time) {
+          last = data; receivedAt = Date.now();
+          ageAtReceipt = Math.max(0, Date.parse(data.timestamp) / 1000 - bm.fetch_time) || 0;
         }
       } catch (e) {
         console.error(e);
       }
+      draw();
     }
+    setInterval(draw, 5000);
     update();
     setInterval(() => { if (pollDue('breadth')) update(); }, 3000);
     document.addEventListener('visibilitychange', () => {
@@ -238,19 +229,23 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
 
     function paintIndex(key, q) {
       const px = document.getElementById(key + '-px'), ch = document.getElementById(key + '-chg');
-      if (!q || q.price == null) { px.textContent = '--'; ch.textContent = 'no data'; ch.style.color = '#64748b'; return; }
+      if (!q || q.price == null) { px.textContent = ND; ch.textContent = ''; ch.style.color = '#64748b'; return; }
       px.textContent = q.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const c = q.change, p = q.change_pct, up = (c ?? p ?? 0) >= 0;
-      ch.textContent = (c != null ? (up ? '+' : '') + c.toFixed(2) : '') + (p != null ? ' (' + (up ? '+' : '') + p.toFixed(2) + '%)' : '');
+      ch.textContent = c == null && p == null ? 'change: ' + ND : (c != null ? (c >= 0 ? '+' : '') + c.toFixed(2) : '') + (p != null ? ' (' + (p >= 0 ? '+' : '') + p.toFixed(2) + '%)' : '');
       ch.style.color = up ? '#10b981' : '#f43f5e';
       px.style.color = up ? '#a7f3d0' : '#fecdd3';
     }
+    let lastIndexOk = 0;
     async function pollIndexLive() {
       try {
         const r = await fetch('/api/index-live?_t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
         const d = await r.json();
         paintIndex('nifty', d.nifty); paintIndex('sensex', d.sensex);
-      } catch (e) { /* keep last values */ }
+        lastIndexOk = Date.now();
+      } catch (e) {
+        if (Date.now() - lastIndexOk > 30000) { paintIndex('nifty', null); paintIndex('sensex', null); }
+      }
     }
     pollIndexLive();
     setInterval(() => { if (pollDue('index')) pollIndexLive(); }, 2000);

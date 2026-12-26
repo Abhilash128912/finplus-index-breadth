@@ -45,6 +45,11 @@ def _num(v) -> str:
         return "N/A"
 
 
+def _breadth(bm: Dict[str, Any]) -> str:
+    adv, dec, adr = bm.get("advances"), bm.get("declines"), bm.get("advance_decline_ratio")
+    return "ADR: NO DATA" if None in (adv, dec, adr) else f"ADR {adr}:1 ({adv} Adv / {dec} Dec)"
+
+
 def relay_via_journal(title: str, message: str, ntfy_priority: int = 3) -> bool:
     """Phone messages go through the Journal's /api/notify (Pushover). ntfy.sh blocks Render's
     shared IP (HTTP 429), so ntfy is only the fallback. Market info is sent quietly."""
@@ -168,17 +173,15 @@ class NTFYDispatcher:
             return False
 
         trend = regime_info.get("trend", {})
-        new_label = trend.get("label", "CHOPPY")
-        score_label = trend.get("score_label", "0 / 100")
+        new_label = trend.get("label") or "NO DATA"
+        score_label = trend.get("score_label") or "NO DATA"
 
         eq_dir = regime_info.get("equities_directive", {})
         opt_dir = regime_info.get("options_directive", {})
 
         bm_root = breadth_snapshot.get("broad_market", {})
         bm_data = bm_root.get("broad_market", {})
-        adr = bm_data.get("advance_decline_ratio", 1.0)
-        adv = bm_data.get("advances", 0)
-        dec = bm_data.get("declines", 0)
+        breadth_str = _breadth(bm_data)
 
         vix_info = bm_root.get("vix", {})
         deriv_info = bm_root.get("derivatives", {})
@@ -187,9 +190,9 @@ class NTFYDispatcher:
 
         msg_lines = [
             f"REGIME TRANSITION: {prev_label} -> {new_label} (CTI: {score_label})",
-            f"Equities: {eq_dir.get('action', 'CAUTION')}",
-            f"Options: {opt_dir.get('action', 'NO TRADE')}",
-            f"Drivers: ADR {adr}:1 ({adv} Adv / {dec} Dec) | VIX {_num(vix_info.get('value'))} | PCR {_num(deriv_info.get('index_options_pcr'))}",
+            f"Equities: {eq_dir.get('action') or 'NO DATA'}",
+            f"Options: {opt_dir.get('action') or 'NO DATA'}",
+            f"Drivers: {breadth_str} | VIX {_num(vix_info.get('value'))} | PCR {_num(deriv_info.get('index_options_pcr'))}",
             f"Cockpit: https://finplus-index-breadth.onrender.com"
         ]
 
@@ -209,27 +212,24 @@ class NTFYDispatcher:
         eq_dir = regime_info.get("equities_directive", {})
         opt_dir = regime_info.get("options_directive", {})
 
-        trend_label = trend.get("label", "CHOPPY / SIDEWAYS")
-        equity_action = eq_dir.get("action", "AVOID FRESH BUYS (CHOPPY)")
-        option_action = opt_dir.get("action", "DO NOT BUY OPTIONS TODAY")
+        trend_label = trend.get("label") or "NO DATA"
+        equity_action = eq_dir.get("action") or "NO DATA"
+        option_action = opt_dir.get("action") or "NO DATA"
 
         nifty = breadth_snapshot.get("nifty", {})
         sensex = breadth_snapshot.get("sensex", {})
         broad = breadth_snapshot.get("broad_market", {}).get("broad_market", {})
 
-        nifty_above = nifty.get("stocks_above_vwap_pct", 0.0)
-        nifty_wabi = nifty.get("wabi_score", 0.0)
-        nifty_chg = nifty.get("change_pct", 0.0)
-        nifty_spot = nifty.get("spot_price")
+        nifty_above = nifty.get("stocks_above_vwap_pct")
+        nifty_wabi = nifty.get("wabi_score")
+        nifty_chg = (breadth_snapshot.get("broad_market") or {}).get("nifty_change_pct")
+        nifty_spot = (breadth_snapshot.get("broad_market") or {}).get("nifty_spot")
         if nifty_spot is not None:
             try:
                 nifty_spot = float(nifty_spot)
             except (ValueError, TypeError):
                 nifty_spot = None
 
-        total_adv = broad.get("advances", nifty.get("advances", 0))
-        total_dec = broad.get("declines", nifty.get("declines", 0))
-        adr = broad.get("advance_decline_ratio", nifty.get("advance_decline_ratio", 1.0))
 
         bm_root = breadth_snapshot.get("broad_market", {})
         vix_info = bm_root.get("vix", {})
@@ -248,7 +248,7 @@ class NTFYDispatcher:
             f"Spot: {spot_str}{chg_str} | Trend: {trend_label}",
             f"Equities: {equity_action}",
             f"Options: {option_action}",
-            f"ADR: {adr}:1 ({total_adv} Adv / {total_dec} Dec) | Nifty > VWAP: {nifty_above:.1f}% | WABI: {nifty_wabi:+.2f}",
+            f"{_breadth(broad)} | Nifty > VWAP: {'NO DATA' if nifty_above is None else f'{nifty_above:.1f}%'} | WABI: {'NO DATA' if nifty_wabi is None else f'{nifty_wabi:+.2f}'}",
             f"Pillars: {vix_str} | {pcr_str}",
             f"Cockpit: https://finplus-index-breadth.onrender.com"
         ]
@@ -264,26 +264,22 @@ class NTFYDispatcher:
     def send_btst_recommendation(self, btst_result: Dict[str, Any]) -> bool:
         """Dispatches clean 3:15 PM IST BTST notification."""
         now_str = datetime.datetime.now(tz=IST).strftime("%H:%M IST")
-        decision = btst_result.get("decision", "CASH_PROTECT_STANDBY")
-        title = f"Crestora BTST | {now_str} | {decision}"
-
-        if decision == "QUALIFIED_CALL_BUY":
-            nifty_opt = btst_result.get("nifty_option_recommendation", {})
-            sensex_opt = btst_result.get("sensex_option_recommendation", {})
-            msg_lines = [
-                f"BTST: QUALIFIED CALL BUY OVERNIGHT",
-                f"Nifty ATM: {nifty_opt.get('contract_symbol')} (Strike {nifty_opt.get('atm_strike')})",
-                f"Sensex ATM: {sensex_opt.get('contract_symbol')} (Strike {sensex_opt.get('atm_strike')})",
-                f"Rules: Max Rs 5,000 risk, exit 09:15-09:30 AM tomorrow.",
-                f"Cockpit: https://finplus-index-breadth.onrender.com"
-            ]
+        # Same answer as the page (this used to read a field that does not exist, so it always said "cash")
+        cockpit = "Cockpit: https://finplus-index-breadth.onrender.com"
+        if btst_result.get("is_qualified"):
+            title = f"Crestora BTST | {now_str} | CALL QUALIFIED"
+            contracts = [c for c in (btst_result.get("nifty_atm_contract"), btst_result.get("sensex_atm_contract")) if c]
+            msg_lines = ["BTST: all checks passed for an overnight call.",
+                         *[f"{c['index']}: {c['contract_symbol']} (expiry {c.get('expiry_date') or 'NO DATA, check your broker app'})" for c in contracts],
+                         cockpit]
             priority = 5
+        elif not btst_result.get("status") or btst_result.get("data_status") == "NO_DATA":
+            title = f"Crestora BTST | {now_str} | NO DATA"
+            msg_lines = [btst_result.get("verdict_summary") or "The BTST check could not run: no live figures.", cockpit]
+            priority = 3
         else:
-            msg_lines = [
-                f"BTST: 100% CASH STANDBY (NO OVERNIGHT TRADES)",
-                f"Action: Maintain full cash balance overnight. Avoid holding naked options.",
-                f"Cockpit: https://finplus-index-breadth.onrender.com"
-            ]
+            title = f"Crestora BTST | {now_str} | NO TRADE"
+            msg_lines = ["BTST: checks not passed, so no overnight call. Stay in cash.", cockpit]
             priority = 3
 
         return self.send_notification(

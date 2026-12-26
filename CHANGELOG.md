@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Last 10 Trading Days" row under the all-NSE counts: share of stocks rising over 10 days, the ratio, stronger or weaker than 5 trading days ago, and one bar per day. For information only; the trend score and signals are unchanged. Built from the counts this app already saves in the Journal, using the download it already makes at each restart (new address /api/breadth/ten-day, asked every 10 minutes). A trading day without a believable closing count shows NO DATA and is left out, never filled in; with fewer than 8 counted days the figure says NO DATA.
 - /api/breadth shows `indmoney_index_check`: sector indices not found in INDmoney's index list, with look-alike names from that list, so the missing Fin Services, Oil & Gas and Defence rows can be matched. Diagnostic only.
 - Fin Services sector row from INDmoney (its index list calls it "Nifty Financial"). INDmoney's list has no Oil & Gas or Defence index. Display only.
+### Changed (no made-up numbers or statements)
+- Every page (main page, pop-out, floater page, desktop floater) starts with NO DATA and shows NO DATA for any figure that is missing; old example figures and signals are gone. No trend pill lights up without a real call.
+- When the server cannot be reached, or the data is over 2 minutes old in market hours, the page says so, and hides old figures and signals in market hours. Times shown are when the data was collected, not the PC clock.
+- Removed claims that were never measured: "70%+ failure rate", "85%+ probability", "68% reversal risk", "historical testing", "high probability", "institutional" buying/selling, "~38% index control", "95%/96% of market", and the fixed BTST targets, stops and risk/reward.
+- BTST: a missing figure now says NO DATA and cannot pass; the all-NSE check can no longer be skipped. The option expiry comes from the broker or says NO DATA (it was worked out from an old weekday rule). New fields `data_status`, `missing`.
+- Breadth velocity and up-volume thrust say NO DATA instead of using 50%. /api/breadth now also carries `breadth_velocity`. Unknown futures basis is no longer called DISCOUNT.
+- Day VWAP is marked as an estimate when no candles were available (`vwap_estimated_count`).
+- The 3:15 / 3:25 PM phone message now gives the same BTST answer as the page; it always said "cash" before, because it read a field that does not exist.
+- The trend score formula is unchanged. Known issue: the saved Nifty and Sensex stock lists and weights used by WABI are not the current official ones.
 ### Fixed
 - `market_status` no longer says "Open" on weekends/holidays when NSE refuses the server.
 

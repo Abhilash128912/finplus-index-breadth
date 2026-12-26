@@ -112,7 +112,7 @@ class VWAPBreadthEngine:
         vol_thrust_pct = (
             round((up_volume / (up_volume + down_volume)) * 100.0, 1)
             if (up_volume + down_volume) > 0
-            else 50.0
+            else None  # no volume received: NO DATA, not a neutral 50%
         )
 
         heavyweights_above_count = sum(
@@ -131,6 +131,8 @@ class VWAPBreadthEngine:
             "stocks_below_vwap": stocks_below_vwap,
             "stocks_above_vwap_pct": breadth_pct,
             "wabi_score": wabi_score,
+            # Stocks whose Day VWAP is only an estimate (high+low+last)/3 because no candles were available
+            "vwap_estimated_count": sum(1 for q in quotes if q.get("vwap_is_estimate")),
             "advances": total_advances,
             "declines": total_declines,
             "unchanged": total_unchanged,

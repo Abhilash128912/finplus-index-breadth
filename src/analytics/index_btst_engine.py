@@ -27,59 +27,57 @@ IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 def compute_atm_option(
     spot: float,
     index_name: str,
-    trade_date: Optional[datetime.date] = None,
+    expiry: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Calculates the exact ATM Call Option contract for Nifty (step 50) and Sensex (step 100).
+    Nearest-strike Call for Nifty (step 50) and Sensex (step 100). `expiry` is the date the broker reported;
+    when it is not known it stays None (never worked out from a weekday rule, which can name a contract that
+    does not exist). No price targets are given: none were ever measured.
     """
-    trade_date = trade_date or datetime.date.today()
 
     if "NIFTY" in index_name.upper():
         step = 50.0
-        days_ahead = (3 - trade_date.weekday()) % 7
-        if days_ahead == 0 and datetime.datetime.now().hour >= 15:
-            days_ahead = 7
-        expiry_date = trade_date + datetime.timedelta(days=days_ahead)
-        expiry_str = expiry_date.strftime("%d-%b-%Y").upper()
-
         atm_strike = int(round(spot / step) * step)
-        symbol = f"NIFTY {expiry_str} {atm_strike} CE"
+        symbol = f"NIFTY {expiry + ' ' if expiry else ''}{atm_strike} CE"
 
         return {
             "index": "NIFTY 50",
             "spot_price": round(spot, 2),
             "atm_strike": atm_strike,
             "option_type": "CE (Call Option)",
-            "expiry_date": expiry_str,
+            "expiry_date": expiry,
             "contract_symbol": symbol,
             "execution_window": "3:20 PM - 3:28 PM IST",
-            "target_index_points": "+80 to +140 pts",
-            "stop_loss_invalidation": "Spot close below Day VWAP (-40 pts risk)",
-            "risk_reward": "1 : 2.5+",
+            "target_index_points": None,
+            "stop_loss_invalidation": "Spot close below Day VWAP",
+            "risk_reward": None,
         }
     else:  # SENSEX
         step = 100.0
-        days_ahead = (4 - trade_date.weekday()) % 7
-        if days_ahead == 0 and datetime.datetime.now().hour >= 15:
-            days_ahead = 7
-        expiry_date = trade_date + datetime.timedelta(days=days_ahead)
-        expiry_str = expiry_date.strftime("%d-%b-%Y").upper()
-
         atm_strike = int(round(spot / step) * step)
-        symbol = f"SENSEX {expiry_str} {atm_strike} CE"
+        symbol = f"SENSEX {expiry + ' ' if expiry else ''}{atm_strike} CE"
 
         return {
             "index": "SENSEX 30",
             "spot_price": round(spot, 2),
             "atm_strike": atm_strike,
             "option_type": "CE (Call Option)",
-            "expiry_date": expiry_str,
+            "expiry_date": expiry,
             "contract_symbol": symbol,
             "execution_window": "3:20 PM - 3:28 PM IST",
-            "target_index_points": "+250 to +420 pts",
-            "stop_loss_invalidation": "Spot close below Day VWAP (-120 pts risk)",
-            "risk_reward": "1 : 2.5+",
+            "target_index_points": None,
+            "stop_loss_invalidation": "Spot close below Day VWAP",
+            "risk_reward": None,
         }
+
+
+def open_after_today(expiry: Optional[str], today: datetime.date) -> Optional[str]:
+    """The broker's expiry text (like 29-Dec-2026) if that date is after today, else None."""
+    try:
+        d = datetime.datetime.strptime(str(expiry), "%d-%b-%Y").date()
+    except ValueError:
+        return None
+    return d.strftime("%d-%b-%Y").upper() if d > today else None
 
 
 class IndexBTSTEngine:
@@ -110,13 +108,14 @@ class IndexBTSTEngine:
         is_weekday = now.weekday() < 5
         is_in_window = (is_weekday and hour == 15 and 10 <= minute <= 30) or force_evaluation
 
-        nifty_wabi = nifty_breadth.get("wabi_score", 0.0)
-        nifty_breadth_pct = nifty_breadth.get("stocks_above_vwap_pct", 0.0)
-        nifty_thrust = nifty_breadth.get("volume_thrust_pct", 0.0)
-        nifty_hw = nifty_breadth.get("heavyweights", {})
+        # None = not received. A missing figure fails its gate as NO DATA; it is never shown as 0.
+        nifty_wabi = nifty_breadth.get("wabi_score")
+        nifty_breadth_pct = nifty_breadth.get("stocks_above_vwap_pct")
+        nifty_thrust = nifty_breadth.get("volume_thrust_pct")
+        nifty_hw = nifty_breadth.get("heavyweights") or {}
         nifty_hw_above = sum(1 for v in nifty_hw.values() if v == "ABOVE_VWAP")
 
-        sensex_wabi = sensex_breadth.get("wabi_score", 0.0)
+        sensex_wabi = sensex_breadth.get("wabi_score")
 
         nifty_spot_raw = broad_market.get("nifty_spot") if broad_market else None
         if nifty_spot_raw is None and nifty_breadth:
@@ -130,46 +129,54 @@ class IndexBTSTEngine:
 
         passed_gates: List[str] = []
         failed_gates: List[str] = []
+        missing: List[str] = []
+
+        def no_data(name: str) -> None:
+            missing.append(name)
+            failed_gates.append(f"{name}: NO DATA, so this check cannot pass")
 
         # Gate 1: WABI (Weight-Adjusted Breadth Index)
-        if nifty_wabi >= cls.WABI_THRESHOLD:
-            passed_gates.append(f"Nifty WABI ({nifty_wabi:+.2f}) meets institutional threshold (+{cls.WABI_THRESHOLD:.2f})")
+        if nifty_wabi is None:
+            no_data("Nifty WABI")
+        elif nifty_wabi >= cls.WABI_THRESHOLD:
+            passed_gates.append(f"Nifty WABI ({nifty_wabi:+.2f}) meets the threshold (+{cls.WABI_THRESHOLD:.2f})")
         else:
             failed_gates.append(f"Nifty WABI ({nifty_wabi:+.2f}) is below +{cls.WABI_THRESHOLD:.2f}")
 
         # Gate 2: Raw Breadth %
-        if nifty_breadth_pct >= cls.BREADTH_PCT_THRESHOLD:
+        if nifty_breadth_pct is None:
+            no_data("Nifty stocks above Day VWAP")
+        elif nifty_breadth_pct >= cls.BREADTH_PCT_THRESHOLD:
             passed_gates.append(f"{nifty_breadth_pct:.1f}% Nifty constituents above Day VWAP (>= {cls.BREADTH_PCT_THRESHOLD}%)")
         else:
             failed_gates.append(f"Only {nifty_breadth_pct:.1f}% Nifty stocks above Day VWAP (< {cls.BREADTH_PCT_THRESHOLD}%)")
 
         # Gate 3: Heavyweight Alignment
-        if nifty_hw_above >= cls.MIN_HEAVYWEIGHTS_ABOVE:
-            passed_gates.append(f"Heavyweight Confluence: {nifty_hw_above}/{cls.TOTAL_HEAVYWEIGHTS} top stocks above Day VWAP")
+        if not nifty_hw:
+            no_data("Large stocks above Day VWAP")
+        elif nifty_hw_above >= cls.MIN_HEAVYWEIGHTS_ABOVE:
+            passed_gates.append(f"{nifty_hw_above}/{cls.TOTAL_HEAVYWEIGHTS} tracked large stocks above Day VWAP")
         else:
-            failed_gates.append(f"Heavyweight Divergence: Only {nifty_hw_above}/{cls.TOTAL_HEAVYWEIGHTS} top stocks above Day VWAP")
+            failed_gates.append(f"Only {nifty_hw_above}/{cls.TOTAL_HEAVYWEIGHTS} tracked large stocks above Day VWAP")
 
         # Gate 4: Volume Thrust
-        if nifty_thrust >= cls.MIN_VOLUME_THRUST:
-            passed_gates.append(f"Up-Volume Thrust {nifty_thrust:.1f}% indicates active institutional accumulation")
+        if nifty_thrust is None:
+            no_data("Up-Volume Thrust")
+        elif nifty_thrust >= cls.MIN_VOLUME_THRUST:
+            passed_gates.append(f"Up-Volume Thrust {nifty_thrust:.1f}% meets the threshold (>= {cls.MIN_VOLUME_THRUST}%)")
         else:
             failed_gates.append(f"Volume Thrust {nifty_thrust:.1f}% is weak (< {cls.MIN_VOLUME_THRUST}%)")
 
         # Gate 5: Broad Market Confluence (MANDATORY VETO GATE)
         is_divergence = False
-        bm_adv = 0
-        bm_dec = 0
-        bm_adr = 1.0
-
-        if broad_market:
-            bm = broad_market.get("broad_market", {})
-            bm_adv = bm.get("advances", 0)
-            bm_dec = bm.get("declines", 0)
-            bm_adr = bm.get("advance_decline_ratio", 1.0)
+        bm = (broad_market or {}).get("broad_market") or {}
+        bm_adv, bm_dec, bm_adr = bm.get("advances"), bm.get("declines"), bm.get("advance_decline_ratio")
+        if True:  # the veto gate always runs; with no counts at all BTST does not qualify
 
             # Counts can be None (before 09:15, or when NSE and the INDmoney backup both fail).
             # No data means the veto cannot be confirmed, so BTST does not qualify (no crash).
             if bm_adv is None or bm_dec is None or bm_adr is None:
+                missing.append("All-NSE advances/declines")
                 failed_gates.append(
                     "All-NSE advances/declines not available right now, so the broad market veto "
                     "cannot be confirmed. CALLS ARE DISQUALIFIED."
@@ -190,33 +197,38 @@ class IndexBTSTEngine:
         is_qualified = (len(failed_gates) == 0)
 
         # Unified Market Synthesis State
-        if is_divergence and nifty_wabi > 0.3:
+        if missing:
+            synthesis_regime = "NO_DATA"
+            synthesis_headline = "NO DATA"
+            synthesis_directive = "NO DATA: the BTST check could not be completed"
+            synthesis_desc = f"The BTST check could not be completed. Missing: {', '.join(missing)}. No overnight trade without it."
+        elif is_divergence and nifty_wabi > 0.3:
             synthesis_regime = "NARROW_RALLY_BREADTH_DIVERGENCE"
             synthesis_headline = "⚠️ DIVERGENT MARKET: NARROW BLUECHIP RALLY (BROAD MARKET FALLING)"
             synthesis_directive = "🛑 HOLD 100% CASH OVERNIGHT — DO NOT BUY CALLS"
             synthesis_desc = (
-                f"Nifty 50 was held up by a few heavyweights, but across the entire NSE exchange, "
-                f"{bm_dec} stocks declined while only {bm_adv} advanced (ADR: {bm_adr}:1). "
-                f"Historical testing shows narrow rallies have a 68% overnight reversal trap probability. "
-                f"BTST is STRICTLY DISQUALIFIED to protect capital."
+                f"Most of the Nifty 50 by weight is above Day VWAP, but across NSE {bm_dec} stocks fell and {bm_adv} rose "
+                f"(ADR: {bm_adr}:1). The wider market is not joining the move, so BTST does not qualify."
             )
         elif is_qualified:
             synthesis_regime = "BROAD_BASED_BULL_EXPANSION"
-            synthesis_headline = "⚡ STRONG BULL EXPANSION (ALL-MARKET CONFLUENCE)"
+            synthesis_headline = "ALL BTST CHECKS PASSED"
             synthesis_directive = "🎯 BTST QUALIFIED — EXECUTE ATM CALL CONTRACT"
-            synthesis_desc = "Both Nifty 50 constituents and the broad NSE exchange are net advancing. High conviction overnight continuation."
+            synthesis_desc = "All BTST checks passed for the Nifty 50 and the wider NSE market."
         else:
             synthesis_regime = "BEAR_DISTRIBUTION_OR_CHOP"
-            synthesis_headline = "🛡️ CHOPPY / BEARISH REGIME"
+            synthesis_headline = "BTST CHECKS NOT PASSED"
             synthesis_directive = "🛑 HOLD 100% CASH OVERNIGHT"
-            synthesis_desc = "Market breadth lacks institutional momentum. Hold cash to avoid overnight theta decay."
+            synthesis_desc = f"{len(failed_gates)} of {len(failed_gates) + len(passed_gates)} BTST checks failed (listed below), so no call is carried overnight."
 
         # Compute contracts: only active if BTST is strictly qualified and spot exists
-        nifty_contract = compute_atm_option(nifty_spot, "NIFTY") if (is_qualified and nifty_spot) else None
+        # Expiry only when the broker named one that is still open tomorrow
+        nifty_expiry = open_after_today(((broad_market or {}).get("derivatives") or {}).get("pcr_expiry"), now.date())
+        nifty_contract = compute_atm_option(nifty_spot, "NIFTY", nifty_expiry) if (is_qualified and nifty_spot) else None
         sensex_contract = compute_atm_option(sensex_spot, "SENSEX") if (is_qualified and sensex_spot) else None
 
         if is_qualified:
-            if sensex_contract is not None and sensex_wabi > nifty_wabi:
+            if sensex_contract is not None and sensex_wabi is not None and sensex_wabi > nifty_wabi:
                 preferred_index = "SENSEX 30"
                 primary_contract = sensex_contract
             elif nifty_contract is not None:
@@ -232,6 +244,8 @@ class IndexBTSTEngine:
         return {
             "status": "BTST_QUALIFIED" if is_qualified else "NO_TRADE",
             "is_qualified": is_qualified,
+            "data_status": "NO_DATA" if missing else "OK",
+            "missing": missing,
             "timestamp": now.isoformat(),
             "is_in_evaluation_window": is_in_window,
             "synthesis": {

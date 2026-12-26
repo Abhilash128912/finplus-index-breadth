@@ -537,6 +537,12 @@ class MarketRegimeEngine:
         nifty_chg = float(broad_market.get("nifty_change_pct")) if (broad_market and broad_market.get("nifty_change_pct") is not None) else (float(nifty_breadth.get("change_pct") or 0.0) if nifty_breadth else 0.0)
         sensex_chg = float(broad_market.get("sensex_change_pct")) if (broad_market and broad_market.get("sensex_change_pct") is not None) else (float(sensex_breadth.get("change_pct") or 0.0) if sensex_breadth else 0.0)
 
+        # Shown figures stay None when the change was not received (the 0.0 above is only for the score's own test)
+        nifty_chg_shown = next((float(v) for v in ((broad_market or {}).get("nifty_change_pct"), (nifty_breadth or {}).get("change_pct")) if v is not None), None)
+        sensex_chg_shown = next((float(v) for v in ((broad_market or {}).get("sensex_change_pct"), (sensex_breadth or {}).get("change_pct")) if v is not None), None)
+        hw_map = (nifty_breadth or {}).get("heavyweights") or {}
+        hw_shown = f"{sum(1 for v in hw_map.values() if v == 'ABOVE_VWAP')}/{len(hw_map)}" if hw_map else None
+
         # Inspect tick age and data status
         tick_age: Optional[float] = None
         if broad_market and "tick_age" in broad_market:
@@ -661,13 +667,13 @@ class MarketRegimeEngine:
                 "btst_status": btst_time_status,
                 "metrics": {
                     "nifty_spot": nifty_spot,
-                    "nifty_change_pct": nifty_chg,
+                    "nifty_change_pct": nifty_chg_shown,
                     "sensex_spot": sensex_spot,
-                    "sensex_change_pct": sensex_chg,
+                    "sensex_change_pct": sensex_chg_shown,
                     "advance_decline_ratio": bm_adr,
                     "broad_market_advances": bm_adv,
                     "broad_market_declines": bm_dec,
-                    "nifty_heavyweights_above_vwap": "0/5",
+                    "nifty_heavyweights_above_vwap": hw_shown,
                     "vix_value": vix_val,
                     "options_pcr": pcr_val,
                 },
@@ -771,13 +777,13 @@ class MarketRegimeEngine:
                 "btst_status": btst_time_status,
                 "metrics": {
                     "nifty_spot": nifty_spot,
-                    "nifty_change_pct": nifty_chg,
+                    "nifty_change_pct": nifty_chg_shown,
                     "sensex_spot": sensex_spot,
-                    "sensex_change_pct": sensex_chg,
+                    "sensex_change_pct": sensex_chg_shown,
                     "advance_decline_ratio": bm_adr,
                     "broad_market_advances": bm_adv,
                     "broad_market_declines": bm_dec,
-                    "nifty_heavyweights_above_vwap": "0/5",
+                    "nifty_heavyweights_above_vwap": hw_shown,
                     "vix_value": vix_val,
                     "options_pcr": pcr_val,
                 },
@@ -796,7 +802,6 @@ class MarketRegimeEngine:
         nifty_wabi = float(nifty_breadth.get("wabi_score", 0.0))
         sensex_wabi = float(sensex_breadth.get("wabi_score", 0.0))
         nifty_above_pct = float(nifty_breadth.get("stocks_above_vwap_pct", 0.0))
-        nifty_thrust = float(nifty_breadth.get("volume_thrust_pct", 50.0))
         nifty_hw = nifty_breadth.get("heavyweights", {})
         nifty_hw_above = sum(1 for v in nifty_hw.values() if v == "ABOVE_VWAP")
 
@@ -925,40 +930,38 @@ class MarketRegimeEngine:
         if trend_code == "CHOPPY_DIVERGENT":
             trend_color = "amber"
             trend_description = (
-                f"Nifty 50 appears green ({nifty_above_pct:.0f}% > VWAP), but across the full exchange {bm_dec} stocks are falling "
-                f"vs {bm_adv} advancing (ADR: {bm_adr}:1). Composite Score: {score:+d}/100. The rally is concentrated in a few heavyweights."
+                f"Large stocks and the wider market are not moving together. {nifty_above_pct:.0f}% of Nifty 50 stocks are above Day VWAP; "
+                f"across NSE {bm_adv} stocks are rising and {bm_dec} falling (ADR: {bm_adr}:1). Score: {score:+d}/100."
             )
         elif trend_code == "STRONG_UPTREND":
             trend_color = "emerald"
-            pcr_clause = f", and derivatives PCR ({pcr_val:.2f}) confirms institutional floor." if pcr_val is not None else "."
+            pcr_clause = f" The put-call ratio is {pcr_val:.2f}." if pcr_val is not None else ""
             trend_description = (
-                f"High-conviction broad market expansion (Score: {score:+d}/100). Advances lead declines ({bm_adv} Adv vs {bm_dec} Dec, ADR: {bm_adr}:1), "
-                f"{nifty_hw_above}/5 heavyweights are above Day VWAP{pcr_clause}"
+                f"Strong upward score ({score:+d}/100). Across NSE {bm_adv} stocks are rising and {bm_dec} falling (ADR: {bm_adr}:1)."
+                + (f" {hw_shown} tracked large stocks are above Day VWAP." if hw_shown else "") + pcr_clause
             )
         elif trend_code == "UPTREND":
             trend_color = "emerald"
             trend_description = (
-                f"Positive upward bias (Score: {score:+d}/100). Benchmark constituents hold above Day VWAP with supportive market breadth (ADR: {bm_adr}:1)."
+                f"Upward score ({score:+d}/100). {nifty_above_pct:.0f}% of Nifty 50 stocks are above Day VWAP; across NSE {bm_adv} stocks are rising "
+                f"and {bm_dec} falling (ADR: {bm_adr}:1)."
             )
         elif trend_code == "STRONG_DOWNTREND":
             trend_color = "rose"
             trend_description = (
-                f"High-conviction institutional liquidation (Score: {score:+d}/100). Declines overwhelm advances across exchange ({bm_dec} Dec vs {bm_adv} Adv, ADR: {bm_adr}:1), "
-                f"and bluechips trade broken below Day VWAP."
+                f"Strong downward score ({score:+d}/100). Across NSE {bm_dec} stocks are falling and {bm_adv} rising (ADR: {bm_adr}:1). "
+                f"{nifty_above_pct:.0f}% of Nifty 50 stocks are above Day VWAP."
             )
         elif trend_code == "DOWNTREND":
             trend_color = "rose"
             trend_description = (
-                f"Bearish distribution dominant (Score: {score:+d}/100). "
-                + (f"Declines lead advances across the wider exchange (ADR: {bm_adr}:1), " if bm_adr < 1.0 else
-                   f"Advances and declines are close across the wider exchange (ADR: {bm_adr}:1), but ")
-                + f"selling pressure sits in the benchmark heavyweights."
+                f"Downward score ({score:+d}/100). Across NSE {bm_dec} stocks are falling and {bm_adv} rising (ADR: {bm_adr}:1). "
+                f"{nifty_above_pct:.0f}% of Nifty 50 stocks are above Day VWAP."
             )
         else:  # CHOPPY
             trend_color = "amber"
             trend_description = (
-                f"Market is caught in an equilibrium tug-of-war without institutional thrust (Score: {score:+d}/100). "
-                f"Breadth is evenly split (ADR: {bm_adr}:1). High risk of intraday false breakouts."
+                f"No clear direction (Score: {score:+d}/100). Across NSE {bm_adv} stocks are rising and {bm_dec} falling (ADR: {bm_adr}:1)."
             )
 
         # Counter-trend bounce/dip: the day's bias can stay DOWN while the last 30 minutes are clearly rising
@@ -991,7 +994,7 @@ class MarketRegimeEngine:
             equity_badge = "AGGRESSIVE BUY"
             equity_color = "emerald"
             equity_guidance = (
-                "Broad institutional accumulation across sectors. Buy leading stocks breaking out on above-average volume. "
+                "The trend score is strongly up. Buy leading stocks breaking out on above-average volume. "
                 "Trail stop-losses at Day VWAP."
             )
         elif trend_code == "UPTREND":
@@ -1007,8 +1010,7 @@ class MarketRegimeEngine:
             equity_badge = "SIT ON CASH"
             equity_color = "amber"
             equity_guidance = (
-                "DO NOT chase breakouts. With 1,300+ stocks declining or market lacking breadth thrust, breakouts have "
-                "a 70%+ failure rate. Hold defensive cash or strictly scalp high-beta stocks with tight stops."
+                "The app has no clear trend call, so do not chase breakouts. Hold cash, or trade small with tight stops."
             )
         elif trend_code == "DOWNTREND":
             equity_action = "SELL ON RISE / SHORT EQUITIES INTRADAY"
@@ -1023,7 +1025,7 @@ class MarketRegimeEngine:
             equity_badge = "AGGRESSIVE SHORT"
             equity_color = "rose"
             equity_guidance = (
-                "Broad-market liquidation in full force. Absolutely no long trades. Short breakdowns or protect existing "
+                "The trend score is strongly down. No long trades. Short breakdowns or protect existing "
                 "portfolio with hedges."
             )
 
@@ -1034,11 +1036,11 @@ class MarketRegimeEngine:
         pcr_str = f"PCR: {pcr_val:.2f}" if pcr_val is not None else "PCR: N/A"
         vol_note = f" ({vix_str}, {pcr_str})"
         if trend_code == "STRONG_UPTREND":
-            option_action = "CALL OPTIONS BUYING PERMITTED (HIGH PROBABILITY)"
+            option_action = "CALL OPTIONS BUYING PERMITTED"
             option_badge = "BUY CALLS"
             option_color = "emerald"
             option_guidance = (
-                "Market breadth and benchmark momentum strongly support upside expansion. Buy near-the-money Call options "
+                "The trend score is strongly up. Buy near-the-money Call options "
                 f"on intraday pullback to VWAP. Strict stop-loss at 20-30% premium.{vol_note}"
             )
         elif trend_code == "UPTREND":
@@ -1046,15 +1048,15 @@ class MarketRegimeEngine:
             option_badge = "SELECTIVE CALLS"
             option_color = "emerald"
             option_guidance = (
-                "Bullish bias present, but momentum lacks all-pillar thrust. Limit size to 50% normal allocation. "
+                "The trend score is up, but not strongly. Limit size to 50% normal allocation. "
                 f"Do not hold decaying options into chop.{vol_note}"
             )
         elif trend_code == "STRONG_DOWNTREND":
-            option_action = "PUT OPTIONS BUYING PERMITTED (HIGH PROBABILITY)"
+            option_action = "PUT OPTIONS BUYING PERMITTED"
             option_badge = "BUY PUTS"
             option_color = "rose"
             option_guidance = (
-                "Aggressive selling across broad market. Buy near-the-money Put options on weak bounces to VWAP. "
+                "The trend score is strongly down. Buy near-the-money Put options on weak bounces to VWAP. "
                 f"Trail stop-loss aggressively.{vol_note}"
             )
         elif trend_code == "DOWNTREND":
@@ -1062,7 +1064,7 @@ class MarketRegimeEngine:
             option_badge = "SELECTIVE PUTS"
             option_color = "rose"
             option_guidance = (
-                "Bearish pressure dominant. Limit Put buying to confirmed breakdown retests. "
+                "The trend score is down, but not strongly. Limit Put buying to confirmed breakdown retests. "
                 f"Take profits quickly into sudden flushes.{vol_note}"
             )
         elif index_call in ("UP", "DOWN"):  # CHOPPY / DIVERGENT stocks, but Nifty itself is moving
@@ -1072,7 +1074,7 @@ class MarketRegimeEngine:
             option_color = "emerald" if index_call == "UP" else "rose"
             option_guidance = (
                 f"Most stocks are not confirming, but Nifty's own price is {'rising' if index_call == 'UP' else 'falling'} "
-                f"(above/below its session average, opening range and 30-minute move agree). Only Nifty {side.lower()}s, "
+                f"(index score {idx_score:+d}). Only Nifty {side.lower()}s, "
                 f"half the normal size, quick exits; stay out if the index call goes back to SIDEWAYS.{vol_note}"
             )
         else:  # CHOPPY or CHOPPY_DIVERGENT
@@ -1080,8 +1082,8 @@ class MarketRegimeEngine:
             option_badge = "NO TRADE (OPTIONS)"
             option_color = "amber"
             option_guidance = (
-                "DO NOT BUY OPTIONS TODAY! The market lacks sustained directional impulse. Buying options today carries an "
-                f"85%+ probability of capital erosion via theta decay and false intraday swings. Let option sellers fight—stay in cash.{vol_note}"
+                "The app has no clear trend call. Options lose time value while the market goes sideways, so stay in cash."
+                f"{vol_note}"
             )
 
         # -------------------------------------------------------------
@@ -1136,13 +1138,13 @@ class MarketRegimeEngine:
             "btst_status": btst_time_status,
             "metrics": {
                 "nifty_spot": nifty_spot,
-                "nifty_change_pct": nifty_chg,
+                "nifty_change_pct": nifty_chg_shown,
                 "sensex_spot": sensex_spot,
-                "sensex_change_pct": sensex_chg,
+                "sensex_change_pct": sensex_chg_shown,
                 "advance_decline_ratio": bm_adr,
                 "broad_market_advances": bm_adv,
                 "broad_market_declines": bm_dec,
-                "nifty_heavyweights_above_vwap": f"{nifty_hw_above}/5",
+                "nifty_heavyweights_above_vwap": hw_shown,
                 "vix_value": vix_val,
                 "options_pcr": pcr_val,
                 "trend_extras": extras,

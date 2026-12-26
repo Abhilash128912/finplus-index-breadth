@@ -1,6 +1,6 @@
 # FinPlus+ Index Breadth & BTST Engine
 **Enterprise App ID:** `APP-01`  
-**Standard:** Institutional Grade • Zero Fabricated Data • Cloud Native (Render Ready)
+**Standard:** Institutional Grade • Cloud Native (Render Ready)
 
 ---
 
@@ -9,7 +9,7 @@ A quantitative market breadth and overnight index gap-prediction engine speciali
 
 Features:
 * **Weight-Adjusted Breadth Index (WABI):** Real-time alignment of all 50 Nifty and 30 Sensex constituent weights against Day VWAP.
-* **Top 5 Heavyweight Confluence:** Continuous tracking of HDFC Bank, Reliance, ICICI Bank, Infosys, and ITC (~38% of Nifty index).
+* **Top 5 Heavyweight Confluence:** Continuous tracking of HDFC Bank, Reliance, ICICI Bank, Infosys, and ITC.
 * **Index BTST Decision Engine:** Evaluates overnight long suitability strictly between 3:10 PM and 3:30 PM IST.
 * **Periodic 30-Min Push Pulses:** Dispatched to your phone via `ntfy.sh/Finplus-Breadth` (09:30, 10:00, ..., 15:00 IST).
 * **Cross-Window Always-On-Top Floater:** PiP HUD pop-out staying visible over TradingView, Zerodha, and Excel.
@@ -21,8 +21,8 @@ Features:
 D:\AI_APPS\finplus_index_breadth\
 ├── config/
 │   ├── .env (Vaulted INDmoney credentials)
-│   ├── nifty50_weights.json (Official 50 constituent weights)
-│   ├── sensex30_weights.json (Official 30 constituent weights)
+│   ├── nifty50_weights.json (Saved weights; not the current official list)
+│   ├── sensex30_weights.json (Saved weights; not the current official list)
 │   ├── nifty50_scrip_map.json (Mapped NSE security codes)
 │   └── sensex30_scrip_map.json (Mapped BSE security codes)
 ├── src/

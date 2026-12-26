@@ -115,25 +115,25 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
             MARKET TREND
           </span>
           <span id="market-status-pill" class="text-xs px-2.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">
-            LIVE MONITORING
+            CHECKING MARKET HOURS
           </span>
         </div>
-        <p class="text-xs text-slate-400 mt-0.5">Macro Direction • Intraday Equity & Option Directives • ~2,900 NSE Equities Breadth • 3:10 PM BTST Radar</p>
+        <p class="text-xs text-slate-400 mt-0.5">Macro Direction • Intraday Equity & Option Directives • All-NSE Breadth • 3:10 PM BTST Radar</p>
       </div>
     </div>
 
     <!-- Right Controls: NTFY & Floater -->
     <div class="flex flex-wrap items-center gap-3">
-      <div id="index-live" class="flex items-center gap-3 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs mono" title="Live from the INDstocks broker feed, every 2 seconds">
-        <span><span class="text-slate-400">NIFTY</span> <b id="nifty-px" class="text-slate-100">--</b> <span id="nifty-chg" class="text-slate-400">--</span></span>
+      <div id="index-live" class="flex items-center gap-3 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs mono" title="From the INDstocks broker feed">
+        <span><span class="text-slate-400">NIFTY</span> <b id="nifty-px" class="text-slate-100">NO DATA</b> <span id="nifty-chg" class="text-slate-400"></span></span>
         <span class="text-slate-600">|</span>
-        <span><span class="text-slate-400">SENSEX</span> <b id="sensex-px" class="text-slate-100">--</b> <span id="sensex-chg" class="text-slate-400">--</span></span>
+        <span><span class="text-slate-400">SENSEX</span> <b id="sensex-px" class="text-slate-100">NO DATA</b> <span id="sensex-chg" class="text-slate-400"></span></span>
       </div>
       <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs mono">
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="ws-indicator"></span>
-        <span id="ws-status" class="text-slate-300 font-semibold">GATEWAY: ONLINE (INDSTOCKS AUTHENTICATED)</span>
+        <span class="w-2.5 h-2.5 rounded-full bg-slate-500" id="ws-indicator"></span>
+        <span id="ws-status" class="text-slate-300 font-semibold">WAITING FOR DATA</span>
         <span class="text-slate-600">|</span>
-        <span id="last-update" class="text-emerald-400 font-bold">--:--:-- IST</span>
+        <span id="last-update" class="text-emerald-400 font-bold">NO DATA</span>
       </div>
 
       <button onclick="triggerCustomAlert()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow transition active:scale-95">📲 Test phone message</button>
@@ -148,6 +148,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       </button>
     </div>
   </header>
+  <div id="feed-banner" role="status" class="mt-4 p-3 rounded-xl text-xs font-bold bg-amber-950 border border-amber-500/40 text-amber-300" style="display:none;"></div>
 
   <!-- ========================================================================= -->
   <!-- CORE HERO SECTION: INTRADAY MARKET TREND & TRADING DECISION MATRIX -->
@@ -155,22 +156,18 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
   <section class="my-5 space-y-4">
 
     <!-- 1. OVERALL MARKET TREND REGIME -->
-    <div id="trend-main-card" class="rounded-2xl p-6 border-2 border-amber-500/50 bg-amber-950/30 relative overflow-hidden shadow-2xl">
+    <div id="trend-main-card" class="rounded-2xl p-6 border-2 border-slate-700 bg-slate-900/60 relative overflow-hidden shadow-2xl">
       <div class="flex flex-col md:flex-row md:items-center justify-between pb-3 border-b border-white/10 gap-2">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-xs px-2.5 py-0.5 rounded font-mono font-black uppercase bg-amber-500 text-black">
             OVERALL MARKET TREND REGIME
           </span>
-          <span id="trend-score-badge" class="text-xs px-2 py-0.5 rounded font-mono font-black bg-amber-950 border border-amber-500 text-amber-300">
-            CTI SCORE: -6 / 100
-          </span>
-          <span id="velocity-badge" class="text-xs px-2 py-0.5 rounded font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
-            Velocity: Steady →
-          </span>
-          <span class="text-xs text-slate-400 font-mono" id="trend-time">--:-- IST</span>
+          <span id="trend-score-badge" class="text-xs px-2 py-0.5 rounded font-mono font-black bg-slate-800 border border-slate-700 text-slate-400">CTI SCORE: NO DATA</span>
+          <span id="velocity-badge" class="text-xs px-2 py-0.5 rounded font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">Velocity: NO DATA</span>
+          <span class="text-xs text-slate-400 font-mono" id="trend-time">NO DATA</span>
         </div>
         <div class="text-xs text-slate-400 font-mono">
-          Macro Drivers: <span id="trend-quick-summary" class="text-white font-bold">Connecting to live NSE breadth...</span>
+          Macro Drivers: <span id="trend-quick-summary" class="text-white font-bold">NO DATA</span>
         </div>
       </div>
 
@@ -185,7 +182,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         <div id="regime-choppy" class="p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-500 transition-all">
           ◆ CHOPPY / DIVERGENT
         </div>
-        <div id="regime-mod-down" class="p-2.5 rounded-xl border-2 border-rose-500 bg-rose-950/80 text-rose-300 regime-pill-active transition-all">
+        <div id="regime-mod-down" class="p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-500 transition-all">
           ▼ DOWNTREND
         </div>
         <div id="regime-strong-down" class="p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-500 transition-all">
@@ -195,10 +192,8 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
 
       <!-- Dynamic Trend Headline & Description -->
       <div class="mt-2">
-        <h2 class="text-xl md:text-2xl font-black text-rose-400 tracking-tight flex items-center gap-2" id="trend-headline">
-          DOWNTREND (BEAR DISTRIBUTION)
-        </h2>
-        <p class="text-xs text-slate-300 mt-1 max-w-5xl leading-relaxed" id="trend-description">Connecting…</p>
+        <h2 class="text-xl md:text-2xl font-black text-slate-400 tracking-tight flex items-center gap-2" id="trend-headline">NO DATA</h2>
+        <p class="text-xs text-slate-300 mt-1 max-w-5xl leading-relaxed" id="trend-description">Waiting for live data. No trend call is made without it.</p>
         <p class="text-[11px] text-slate-400 mt-1 max-w-5xl leading-relaxed mono" id="trend-extras"></p>
         <p class="text-[11px] text-slate-400 mt-1 max-w-5xl leading-relaxed" id="trend-track"></p>
       </div>
@@ -206,7 +201,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       <!-- Sectoral Leadership Ribbon -->
       <div class="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-white/5 text-[11px]" id="sector-rotation-strip">
         <span class="text-slate-400 font-semibold uppercase text-[10px]">Sector Leadership:</span>
-        <span class="text-slate-500 font-mono text-[10px]">Loading sector rotation...</span>
+        <span class="text-slate-500 font-mono text-[10px]">NO DATA</span>
       </div>
     </div>
 
@@ -214,46 +209,34 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
       <!-- EQUITIES INTRADAY DIRECTIVE -->
-      <div class="glass-card rounded-2xl p-5 border-l-4 border-l-amber-500 relative">
+      <div class="glass-card rounded-2xl p-5 relative">
         <div class="flex items-center justify-between pb-3 border-b border-slate-800/80">
           <div class="flex items-center gap-2">
             <span class="text-sm font-bold text-white uppercase tracking-wider">💼 Should I Buy or Sell Equities Intraday?</span>
           </div>
-          <span id="equity-badge" class="text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-amber-950 border border-amber-500/40 text-amber-300">
-            SIT ON CASH / CAUTION
-          </span>
+          <span id="equity-badge" class="text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-slate-800 border border-slate-700 text-slate-400">NO DATA</span>
         </div>
 
         <div class="mt-4">
           <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Action Directive:</div>
-          <div class="text-lg md:text-xl font-black mono text-amber-400 mt-1" id="equity-action">
-            AVOID FRESH BUYS / INTRADAY WIPSAW RISK
-          </div>
-          <p class="text-xs text-slate-300 mt-2 leading-relaxed" id="equity-guidance">
-            DO NOT chase breakouts today. With 1,343 stocks declining across the NSE, broad market momentum is absent. Breakouts have a 70%+ failure rate. Hold defensive cash or strictly scalp high-beta momentum stocks with tight stop-losses at Day VWAP.
-          </p>
+          <div class="text-lg md:text-xl font-black mono text-slate-400 mt-1" id="equity-action">NO DATA</div>
+          <p class="text-xs text-slate-300 mt-2 leading-relaxed" id="equity-guidance">No guidance is given without live data.</p>
         </div>
       </div>
 
       <!-- OPTIONS TRADING DIRECTIVE -->
-      <div class="glass-card rounded-2xl p-5 border-l-4 border-l-rose-500 relative">
+      <div class="glass-card rounded-2xl p-5 relative">
         <div class="flex items-center justify-between pb-3 border-b border-slate-800/80">
           <div class="flex items-center gap-2">
             <span class="text-sm font-bold text-white uppercase tracking-wider">⚡ Whether I Need to Buy Options Today or Not?</span>
           </div>
-          <span id="option-badge" class="text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-rose-950 border border-rose-500/40 text-rose-300">
-            DO NOT BUY OPTIONS
-          </span>
+          <span id="option-badge" class="text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-slate-800 border border-slate-700 text-slate-400">NO DATA</span>
         </div>
 
         <div class="mt-4">
           <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Action Directive:</div>
-          <div class="text-lg md:text-xl font-black mono text-rose-400 mt-1" id="option-action">
-            DO NOT BUY OPTIONS TODAY (HIGH THETA DECAY / CHOP RISK)
-          </div>
-          <p class="text-xs text-slate-300 mt-2 leading-relaxed" id="option-guidance">
-            DO NOT BUY OPTIONS TODAY! The market lacks sustained directional impulse across the broader market. Buying options today carries an 85%+ probability of capital erosion via theta decay and false intraday swings. Let option sellers fight—stay in cash.
-          </p>
+          <div class="text-lg md:text-xl font-black mono text-slate-400 mt-1" id="option-action">NO DATA</div>
+          <p class="text-xs text-slate-300 mt-2 leading-relaxed" id="option-guidance">No guidance is given without live data.</p>
         </div>
       </div>
 
@@ -262,7 +245,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
   </section>
 
   <!-- ========================================================================= -->
-  <!-- SECTION 2: ALL NSE STOCKS BREADTH (EXCHANGE-WIDE: 2,266 EQUITIES) -->
+  <!-- SECTION 2: ALL NSE STOCKS BREADTH -->
   <!-- ========================================================================= -->
   <section class="my-4">
     <div class="glass-card rounded-2xl p-6 border-slate-800 relative overflow-hidden">
@@ -272,11 +255,9 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
             <h2 class="text-lg font-bold text-white tracking-tight flex items-center gap-2">
               <span>🌐 ALL NSE LISTED STOCKS BREADTH</span>
             </h2>
-            <span id="broad-sentiment-badge" class="text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-rose-950 border border-rose-600/40 text-rose-300">
-              BEARISH PRESSURE
-            </span>
+            <span id="broad-sentiment-badge" class="text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-slate-800 border border-slate-700 text-slate-400">NO DATA</span>
           </div>
-          <p class="text-xs text-slate-400 mt-0.5">Advances vs declines across all ~2,900 main-board NSE equities (NSE live analysis, ETFs excluded)</p>
+          <p class="text-xs text-slate-400 mt-0.5">Advances vs declines across main-board NSE stocks (ETFs excluded)</p>
         </div>
         <div class="text-left md:text-right mono text-xs">
           <div class="text-slate-400">Total Exchange Turnover: <b id="total-turnover" class="text-white">NO DATA</b></div>
@@ -288,32 +269,32 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mt-6">
         <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800/80">
           <div class="text-xs text-slate-400">Total Stocks Evaluated</div>
-          <div id="broad-total-count" class="text-2xl font-black mono text-white mt-1">–</div>
-          <div id="broad-universe" class="text-[10px] text-slate-500 mt-0.5">All NSE Listed Equities</div>
+          <div id="broad-total-count" class="text-2xl font-black mono text-white mt-1">NO DATA</div>
+          <div id="broad-universe" class="text-[10px] text-slate-500 mt-0.5">No count received</div>
         </div>
 
         <div class="bg-emerald-950/40 p-4 rounded-xl border border-emerald-500/20">
           <div class="text-xs text-emerald-300 font-semibold">Total Advances (Green)</div>
-          <div id="broad-advances" class="text-2xl font-black mono text-emerald-400 mt-1">–</div>
-          <div class="text-[10px] text-emerald-500/80 mt-0.5" id="broad-adv-pct">29.7% of Market</div>
+          <div id="broad-advances" class="text-2xl font-black mono text-emerald-400 mt-1">NO DATA</div>
+          <div class="text-[10px] text-emerald-500/80 mt-0.5" id="broad-adv-pct">NO DATA</div>
         </div>
 
         <div class="bg-rose-950/40 p-4 rounded-xl border border-rose-500/20">
           <div class="text-xs text-rose-300 font-semibold">Total Declines (Red)</div>
-          <div id="broad-declines" class="text-2xl font-black mono text-rose-400 mt-1">1,343</div>
-          <div class="text-[10px] text-rose-500/80 mt-0.5" id="broad-dec-pct">59.3% of Market</div>
+          <div id="broad-declines" class="text-2xl font-black mono text-rose-400 mt-1">NO DATA</div>
+          <div class="text-[10px] text-rose-500/80 mt-0.5" id="broad-dec-pct">NO DATA</div>
         </div>
 
         <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800/80">
           <div class="text-xs text-slate-400">Advance / Decline Ratio</div>
-          <div id="broad-adr" class="text-2xl font-black mono text-rose-400 mt-1">0.50 : 1</div>
+          <div id="broad-adr" class="text-2xl font-black mono text-slate-400 mt-1">NO DATA</div>
           <div class="text-[10px] text-slate-500 mt-0.5">&gt;1.5 Bull | &lt;0.7 Bear</div>
         </div>
 
         <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800/80 col-span-2 md:col-span-1">
           <div class="text-xs text-slate-400">Unchanged Equities</div>
-          <div id="broad-unchanged" class="text-2xl font-black mono text-slate-300 mt-1">249</div>
-          <div class="text-[10px] text-slate-500 mt-0.5">Flat close</div>
+          <div id="broad-unchanged" class="text-2xl font-black mono text-slate-300 mt-1">NO DATA</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">No change</div>
         </div>
       </div>
 
@@ -335,31 +316,31 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       <div class="mt-6 pt-5 border-t border-slate-800/80 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="p-3 bg-slate-900/50 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
           <div>
-            <div class="font-bold text-white">NIFTY 500 (Top 500 Corps)</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">95% of India's Market Capitalization</div>
+            <div class="font-bold text-white">NIFTY 500</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Largest 500 companies</div>
           </div>
           <div class="mono text-right">
-            <span class="text-emerald-400 font-bold" id="seg-500-adv">228 Adv</span> / <span class="text-rose-400 font-bold" id="seg-500-dec">267 Dec</span>
+            <span class="text-emerald-400 font-bold" id="seg-500-adv">NO DATA</span> / <span class="text-rose-400 font-bold" id="seg-500-dec">NO DATA</span>
           </div>
         </div>
 
         <div class="p-3 bg-slate-900/50 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
           <div>
             <div class="font-bold text-white">NIFTY Midcap 150</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">High-Growth Mid-Tier Equities</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Next 150 after the largest 100</div>
           </div>
           <div class="mono text-right">
-            <span class="text-emerald-400 font-bold" id="seg-mid-adv">71 Adv</span> / <span class="text-rose-400 font-bold" id="seg-mid-dec">78 Dec</span>
+            <span class="text-emerald-400 font-bold" id="seg-mid-adv">NO DATA</span> / <span class="text-rose-400 font-bold" id="seg-mid-dec">NO DATA</span>
           </div>
         </div>
 
         <div class="p-3 bg-slate-900/50 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
           <div>
             <div class="font-bold text-white">NIFTY Smallcap 250</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Broad Retail & Domestic Momentum</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Next 250 after the largest 250</div>
           </div>
           <div class="mono text-right">
-            <span class="text-emerald-400 font-bold" id="seg-small-adv">80 Adv</span> / <span class="text-rose-400 font-bold" id="seg-small-dec">166 Dec</span>
+            <span class="text-emerald-400 font-bold" id="seg-small-adv">NO DATA</span> / <span class="text-rose-400 font-bold" id="seg-small-dec">NO DATA</span>
           </div>
         </div>
       </div>
@@ -377,11 +358,9 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
             <h2 class="text-lg font-bold text-white tracking-tight flex items-center gap-2">
               <span>⚡ DERIVATIVES & VOLATILITY RADAR</span>
             </h2>
-            <span id="vix-badge" class="text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-amber-950 border border-amber-600/40 text-amber-300">
-              ELEVATED VOLATILITY
-            </span>
+            <span id="vix-badge" class="text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-slate-800 border border-slate-700 text-slate-400">VIX: NO DATA</span>
           </div>
-          <p class="text-xs text-slate-400 mt-0.5">Real-time India VIX, Index Options Put-Call Ratio (PCR), and Nifty Futures Basis</p>
+          <p class="text-xs text-slate-400 mt-0.5">India VIX, Index Options Put-Call Ratio (PCR), and Nifty Futures Basis</p>
         </div>
         <div class="text-left md:text-right mono text-xs">
           <div class="text-slate-400">Index Options OI: <b id="index-opt-oi" class="text-white">NO DATA</b></div>
@@ -395,50 +374,40 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800/80">
           <div class="flex items-center justify-between">
             <span class="text-xs text-slate-400 font-semibold uppercase">India VIX (Implied Volatility)</span>
-            <span id="vix-change" class="text-xs mono font-bold text-rose-400">+13.35%</span>
+            <span id="vix-change" class="text-xs mono font-bold text-slate-400">Change: NO DATA</span>
           </div>
           <div class="flex items-baseline gap-3 mt-2">
-            <div id="vix-value" class="text-3xl font-black mono text-white">17.66</div>
-            <span id="vix-pill" class="text-[11px] px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/40 text-amber-300 font-mono font-bold">
-              Elevated
-            </span>
+            <div id="vix-value" class="text-3xl font-black mono text-white">NO DATA</div>
+            <span id="vix-pill" class="text-[11px] px-2 py-0.5 rounded font-mono font-bold bg-slate-800 border border-slate-700 text-slate-400">NO DATA</span>
           </div>
-          <div class="text-[11px] text-slate-400 mt-2" id="vix-interpretation">
-            Wide price swings. Fast intraday moves, higher stop-loss discipline needed.
-          </div>
+          <div class="text-[11px] text-slate-400 mt-2" id="vix-interpretation">India VIX was not received.</div>
         </div>
 
         <!-- Index Options PCR Card -->
         <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800/80">
           <div class="flex items-center justify-between">
             <span class="text-xs text-slate-400 font-semibold uppercase">Index Options PCR (Put-Call Ratio)</span>
-            <span id="pcr-regime-pill" class="text-[10px] px-2 py-0.5 rounded bg-rose-950/80 border border-rose-600/40 text-rose-300 font-mono font-bold">
-              Call Writing Dominates
-            </span>
+            <span id="pcr-regime-pill" class="text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-slate-800 border border-slate-700 text-slate-400">NO DATA</span>
           </div>
           <div class="flex items-baseline gap-3 mt-2">
-            <div id="pcr-value" class="text-3xl font-black mono text-rose-400">0.85</div>
-            <span class="text-xs text-slate-400 mono">Exchange Ratio</span>
+            <div id="pcr-value" class="text-3xl font-black mono text-slate-400">NO DATA</div>
+            <span class="text-xs text-slate-400 mono">puts / calls</span>
           </div>
-          <div class="text-[11px] text-slate-400 mt-2" id="pcr-interpretation">
-            PCR &lt; 0.85 signals institutional Call writing overhead. Ceiling resistance on rallies.
-          </div>
+          <div class="text-[11px] text-slate-400 mt-2" id="pcr-interpretation">The put-call ratio was not received.</div>
         </div>
 
         <!-- Nifty Futures Basis Card -->
         <div class="bg-slate-900/80 p-4 rounded-xl border border-slate-800/80">
           <div class="flex items-center justify-between">
             <span class="text-xs text-slate-400 font-semibold uppercase">Nifty Futures Basis (Price vs Spot)</span>
-            <span id="futures-basis-pill" class="text-[10px] px-2 py-0.5 rounded bg-amber-950/80 border border-amber-600/40 text-amber-300 font-mono font-bold">
-              –
-            </span>
+            <span id="futures-basis-pill" class="text-[10px] px-2 py-0.5 rounded font-mono font-bold bg-slate-800 border border-slate-700 text-slate-400">NO DATA</span>
           </div>
           <div class="flex items-baseline gap-3 mt-2">
-            <div id="futures-basis-value" class="text-3xl font-black mono text-amber-400">NO DATA</div>
+            <div id="futures-basis-value" class="text-3xl font-black mono text-slate-400">NO DATA</div>
             <span class="text-xs text-slate-400 mono">points spread</span>
           </div>
           <div class="text-[11px] text-slate-400 mt-2" id="futures-basis-desc">
-            Futures: <b class="text-white mono" id="fut-price-ref">--</b> vs Spot: <b class="text-white mono" id="nifty-spot-ref">--</b> <span id="fut-spot-ref" class="hidden">--</span>
+            Futures: NO DATA vs Spot: NO DATA.
           </div>
         </div>
       </div>
@@ -456,14 +425,12 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
         <div>
           <div class="flex items-center gap-2">
             <span class="text-lg font-bold text-white">NIFTY 50 CONSTITUENTS</span>
-            <span id="nifty-regime-badge" class="text-xs px-2 py-0.5 rounded font-mono font-bold bg-slate-800 text-slate-300">
-              EVALUATING...
-            </span>
+            <span id="nifty-regime-badge" class="text-xs px-2 py-0.5 rounded font-mono font-bold bg-slate-800 text-slate-300">NO DATA</span>
           </div>
-          <div class="text-xs text-slate-400 mt-0.5">Spot: <b id="nifty-spot-val" class="text-white mono">--</b> (<span id="nifty-change-val" class="text-slate-400 font-bold">--</span>) <span id="nifty-status-badge" class="ml-1 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold hidden"></span></div>
+          <div class="text-xs text-slate-400 mt-0.5">Spot: <b id="nifty-spot-val" class="text-white mono">NO DATA</b> (<span id="nifty-change-val" class="text-slate-400 font-bold">NO DATA</span>) <span id="nifty-status-badge" class="ml-1 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold hidden"></span></div>
         </div>
         <div class="text-right">
-          <div id="nifty-wabi-val" class="text-2xl font-black mono text-slate-400">--</div>
+          <div id="nifty-wabi-val" class="text-2xl font-black mono text-slate-400">NO DATA</div>
           <div class="text-[10px] text-slate-400">WABI Score (-1 to +1)</div>
         </div>
       </div>
@@ -471,32 +438,34 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       <div class="grid grid-cols-3 gap-3 my-5 text-center">
         <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
           <div class="text-[11px] text-slate-400">Stocks &gt; Day VWAP</div>
-          <div id="nifty-breadth-pct" class="text-xl font-black mono text-slate-200 mt-0.5">--%</div>
-          <div class="text-[10px] text-slate-500" id="nifty-above-count">-- / 50 Stocks</div>
+          <div id="nifty-breadth-pct" class="text-xl font-black mono text-slate-200 mt-0.5">NO DATA</div>
+          <div class="text-[10px] text-slate-500" id="nifty-above-count">NO DATA</div>
         </div>
         <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
           <div class="text-[11px] text-slate-400">Up-Volume Thrust</div>
-          <div id="nifty-thrust-pct" class="text-xl font-black mono text-slate-200 mt-0.5">--%</div>
+          <div id="nifty-thrust-pct" class="text-xl font-black mono text-slate-200 mt-0.5">NO DATA</div>
           <div class="text-[10px] text-slate-500" id="nifty-thrust-sub">Volume Bias</div>
         </div>
         <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
           <div class="text-[11px] text-slate-400">Constituents A/D</div>
-          <div id="nifty-const-ad" class="text-xl font-black mono text-white mt-0.5">-- / --</div>
-          <div class="text-[10px] text-slate-500" id="nifty-ad-ratio">-- : 1 Ratio</div>
+          <div id="nifty-const-ad" class="text-xl font-black mono text-white mt-0.5">NO DATA</div>
+          <div class="text-[10px] text-slate-500" id="nifty-ad-ratio">NO DATA</div>
         </div>
       </div>
 
-      <!-- Top 5 Heavyweights Confluence (~38% of Nifty) -->
+      <!-- Five large stocks the app tracks -->
       <div class="pt-4 border-t border-slate-800/80">
         <div class="flex justify-between items-center mb-2.5">
           <div class="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-            Top 5 Heavyweights (~38% Index Control)
+            5 large stocks tracked
           </div>
-          <span class="text-xs mono font-bold text-slate-400" id="hw-ratio-badge">-- Above VWAP</span>
+          <span class="text-xs mono font-bold text-slate-400" id="hw-ratio-badge">NO DATA</span>
         </div>
         <div class="grid grid-cols-5 gap-2 text-xs mono text-center" id="hw-pills-box">
-          <!-- Dynamically populated -->
+          <div class="col-span-full text-slate-500">NO DATA</div>
         </div>
+        <p class="text-[10px] text-slate-500 mt-3" id="nifty-vwap-note"></p>
+        <p class="text-[10px] text-slate-500 mt-1">WABI uses stock weights saved in the app. They do not match the current official index weights.</p>
       </div>
     </div>
 
@@ -510,35 +479,34 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
               30 BLUECHIPS
             </span>
           </div>
-          <div class="text-xs text-slate-400 mt-0.5">Spot: <b id="sensex-spot-val" class="text-white mono">--</b> (<span id="sensex-change-val" class="text-slate-400 font-bold">--</span>) <span id="sensex-status-badge" class="ml-1 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold hidden"></span></div>
+          <div class="text-xs text-slate-400 mt-0.5">Spot: <b id="sensex-spot-val" class="text-white mono">NO DATA</b> (<span id="sensex-change-val" class="text-slate-400 font-bold">NO DATA</span>) <span id="sensex-status-badge" class="ml-1 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold hidden"></span></div>
         </div>
         <div class="text-right">
-          <div id="sensex-wabi-val" class="text-2xl font-black mono text-slate-400">--</div>
-          <div class="text-[10px] text-slate-400">WABI Score</div>
+          <div id="sensex-wabi-val" class="text-2xl font-black mono text-slate-400">NO DATA</div>
+          <div class="text-[10px] text-slate-400">WABI Score (-1 to +1)</div>
         </div>
       </div>
 
       <div class="grid grid-cols-3 gap-3 my-5 text-center">
         <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
           <div class="text-[11px] text-slate-400">Stocks &gt; Day VWAP</div>
-          <div id="sensex-breadth-val" class="text-xl font-black mono text-slate-200 mt-0.5">--%</div>
-          <div class="text-[10px] text-slate-500" id="sensex-above-count">-- / 30 Stocks</div>
+          <div id="sensex-breadth-val" class="text-xl font-black mono text-slate-200 mt-0.5">NO DATA</div>
+          <div class="text-[10px] text-slate-500" id="sensex-above-count">NO DATA</div>
         </div>
         <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
           <div class="text-[11px] text-slate-400">Advances / Declines</div>
-          <div id="sensex-ad-val" class="text-xl font-black mono text-white mt-0.5">-- / --</div>
-          <div class="text-[10px] text-slate-500" id="sensex-ad-ratio">-- : 1 Ratio</div>
+          <div id="sensex-ad-val" class="text-xl font-black mono text-white mt-0.5">NO DATA</div>
+          <div class="text-[10px] text-slate-500" id="sensex-ad-ratio">NO DATA</div>
         </div>
         <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800">
           <div class="text-[11px] text-slate-400">Constituent Bias</div>
-          <div class="text-xl font-black mono text-slate-200 mt-0.5" id="sensex-bias-text">--</div>
+          <div class="text-xl font-black mono text-slate-200 mt-0.5" id="sensex-bias-text">NO DATA</div>
           <div class="text-[10px] text-slate-500">Bluechip Bias</div>
         </div>
       </div>
 
-      <div class="pt-4 border-t border-slate-800/80 text-xs text-slate-400 leading-relaxed" id="divergence-warning-box">
-        <!-- Dynamically populated -->
-      </div>
+      <div class="pt-4 border-t border-slate-800/80 text-xs text-slate-400 leading-relaxed" id="divergence-warning-box">NO DATA</div>
+      <p class="text-[10px] text-slate-500 mt-2" id="sensex-vwap-note"></p>
     </div>
 
   </section>
@@ -554,48 +522,35 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           <div>
             <div class="flex items-center gap-2">
               <h3 class="text-base font-bold text-white uppercase tracking-wider">End-of-Day BTST Radar (3:10 PM - 3:30 PM IST)</h3>
-              <span id="btst-time-badge" class="text-[10px] px-2.5 py-0.5 rounded font-mono font-bold bg-slate-800 text-slate-400">
-                STANDBY (WINDOW: 3:10 - 3:30 PM)
-              </span>
+              <span id="btst-time-badge" class="text-[10px] px-2.5 py-0.5 rounded font-mono font-bold bg-slate-800 text-slate-400">WINDOW: 3:10 - 3:30 PM</span>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">Secondary overnight index gap-prediction model • Evaluated strictly towards market closure</p>
+            <p class="text-xs text-slate-400 mt-0.5">Overnight index check, made near the close</p>
           </div>
         </div>
         <div class="text-left md:text-right mono text-xs">
-          <span class="text-rose-400 font-bold" id="btst-status-badge">🛑 CASH PROTECTION ACTIVE</span>
+          <span class="text-slate-400 font-bold" id="btst-status-badge">NO DATA</span>
         </div>
       </div>
 
       <!-- BTST Banner -->
-      <div id="btst-main-banner" class="my-4 p-4 rounded-xl text-center bg-rose-950/60 border border-rose-500/40">
-        <div class="text-xs uppercase font-extrabold tracking-widest text-rose-400">OVERNIGHT INDEX TRADE DIRECTIVE</div>
-        <div class="text-xl md:text-2xl font-black mono mt-1 tracking-tight text-white" id="btst-headline">
-          🛑 HOLD 100% CASH OVERNIGHT — DO NOT BUY CALLS
-        </div>
-        <div class="text-xs text-rose-200/90 mt-1 max-w-4xl mx-auto" id="btst-explanation">
-          BROAD MARKET VETO TRIGGERED: 1,343 stocks declined while only 674 advanced across the NSE. Carrying overnight calls into broad distribution carries a 68% trap risk.
-        </div>
+      <div id="btst-main-banner" class="my-4 p-4 rounded-xl text-center border border-slate-700 bg-slate-900/60">
+        <div class="text-xs uppercase font-extrabold tracking-widest text-slate-400">OVERNIGHT INDEX TRADE DIRECTIVE</div>
+        <div class="text-xl md:text-2xl font-black mono mt-1 tracking-tight text-white" id="btst-headline">NO DATA</div>
+        <div class="text-xs text-slate-300 mt-1 max-w-4xl mx-auto" id="btst-explanation">No BTST answer is given without fresh figures.</div>
       </div>
 
       <!-- EXACT ATM OPTION CONTRACTS (ACTIVE ONLY UPON HIGH CONVICTION QUALIFICATION) -->
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4" id="btst-contracts-grid">
-        <div class="col-span-full p-4 rounded-xl bg-rose-950/30 border border-rose-900/50 text-center">
-          <div class="text-rose-400 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5">
-            <span>🚫</span> <span>OVERNIGHT OPTIONS STRICTLY BARRED (NO CONTRACTS TO CARRY)</span>
-          </div>
-          <div class="text-[11px] text-slate-400 mt-1 max-w-xl mx-auto">
-            Market regime is choppy/divergent. Carrying overnight calls into broad distribution carries a 68% gap-down reversal risk. Keep account 100% in cash.
-          </div>
-        </div>
+        <div class="col-span-full p-4 rounded-xl border border-slate-700 bg-slate-900/60 text-center text-xs text-slate-400 font-bold">OPTION CONTRACT: NO DATA</div>
       </div>
 
-      <!-- Institutional Verification Gates -->
+      <!-- BTST checks -->
       <div class="mt-4 pt-4 border-t border-slate-800/80">
         <div class="text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">
-          Overnight Gate Verifications (1 Veto = Immediate Trade Abort)
+          Overnight checks (all must pass)
         </div>
         <div class="space-y-1.5 text-xs" id="btst-gates-list">
-          <!-- Dynamically populated -->
+          <div class="text-slate-500">NO DATA</div>
         </div>
       </div>
     </div>
@@ -603,8 +558,8 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
 
   <!-- FOOTER -->
   <footer class="pt-4 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-    <div>Crestora Quantitative Intelligence • Real-Time NSE India & INDstocks Feed • Zero Fabricated Data</div>
-    <div class="mono">Phone alerts: <b class="text-emerald-400">Pushover</b> (trade calls score 90+)</div>
+    <div>Crestora • Sources: NSE and INDstocks • Missing figures are shown as NO DATA</div>
+    <div class="mono">Phone alerts: <b class="text-emerald-400">Pushover</b></div>
   </footer>
 
   <script>
@@ -659,8 +614,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       liveWs = ws;
 
       ws.onopen = () => {
-        document.getElementById('ws-status').textContent = 'GATEWAY: ONLINE (INDSTOCKS AUTHENTICATED)';
-        document.getElementById('ws-indicator').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        showFeedStatus();   // connected to this page's server; says nothing about the broker
       };
 
       ws.onmessage = (event) => {
@@ -674,8 +628,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
 
       ws.onclose = () => {
         if (wsPaused) return;   // closed on purpose while the tab is hidden
-        document.getElementById('ws-status').textContent = 'GATEWAY: RECONNECTING...';
-        document.getElementById('ws-indicator').className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+        showFeedStatus();
         setTimeout(initWebSocket, 3000);
       };
 
@@ -688,12 +641,14 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           cache: 'no-store',
           headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
         });
-        if (res.ok) {
-          const data = await res.json();
-          updateUI(data);
-        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        lastFetchFailed = false;
+        updateUI(data);
       } catch (err) {
-        console.warn("3-second HTTP poll error:", err);
+        lastFetchFailed = true;
+        checkDataAge();
+        console.warn("Breadth poll error:", err);
       }
     }
     // 3-second price & breadth updates (15 s while the live socket is already streaming); see pollDue()
@@ -701,7 +656,6 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       const wsLive = liveWs && liveWs.readyState === 1;
       if (pollDue('breadth', wsLive ? 15000 : 0)) pollLiveBreadth();
     }, 3000);
-    pollLiveBreadth();
 
     // Last 10 trading days (display only): asked once on opening, then every 10 minutes while visible
     const dayName = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -752,634 +706,312 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       }
     });
 
-    function updateUI(data) {
-      if (!data) return;
-      latestData = data;
-      const timeStr = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' });
-      document.getElementById('last-update').textContent = timeStr + ' IST';
-      document.getElementById('trend-time').textContent = timeStr + ' IST';
+    // ---- No made-up numbers: anything missing is shown as NO DATA, never as a default value ----
+    const ND = 'NO DATA';
+    const num = v => (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v);
+    const signed = (v, d) => (v >= 0 ? '+' : '') + v.toFixed(d);
+    const fmtN = v => num(v) === null ? ND : Number(v).toLocaleString('en-IN');
+    const fmtPx = v => Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function put(id, text, cls) {
+      const e = document.getElementById(id);
+      if (!e) return;
+      e.textContent = text;
+      if (cls !== undefined) e.className = cls;
+    }
+    const TONE = {
+      emerald: { badge: 'bg-emerald-950 border border-emerald-500/40 text-emerald-300', text: 'text-emerald-400', card: 'border-emerald-500/50 bg-emerald-950/30' },
+      rose: { badge: 'bg-rose-950 border border-rose-500/40 text-rose-300', text: 'text-rose-400', card: 'border-rose-500/50 bg-rose-950/30' },
+      amber: { badge: 'bg-amber-950 border border-amber-500/40 text-amber-300', text: 'text-amber-400', card: 'border-amber-500/50 bg-amber-950/30' },
+      none: { badge: 'bg-slate-800 border border-slate-700 text-slate-400', text: 'text-slate-400', card: 'border-slate-700 bg-slate-900/60' }
+    };
+    const tone = c => TONE[c] || TONE.none;
 
-      // Dynamic Institutional Exchange Status Pill
-      const statusPill = document.getElementById('market-status-pill');
-      const now = new Date();
-      // Calculate IST hours and minutes
-      const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
-      const istDate = new Date(utcMs + (3600000 * 5.5));
-      const istHours = istDate.getHours();
-      const istMinutes = istDate.getMinutes();
-      const istDay = istDate.getDay(); // 0 is Sunday, 6 is Saturday
-
-      if (istDay === 0 || istDay === 6) {
-        statusPill.textContent = 'NSE/BSE: CLOSED (WEEKEND)';
-        statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-400 font-mono';
-      } else if (istHours === 15 && istMinutes >= 10 && istMinutes <= 30) {
-        statusPill.textContent = '🔥 NSE/BSE: BTST POWER WINDOW (3:10 - 3:30 PM)';
-        statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-mono font-bold animate-pulse';
-      } else if ((istHours > 9 || (istHours === 9 && istMinutes >= 15)) && (istHours < 15 || (istHours === 15 && istMinutes <= 30))) {
-        statusPill.textContent = '🟢 NSE/BSE: REGULAR SESSION (09:15 - 15:30 IST)';
-        statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-mono font-bold';
-      } else if (istHours === 9 && istMinutes < 15) {
-        statusPill.textContent = 'NSE/BSE: PRE-MARKET (09:00 - 09:15 IST)';
-        statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-amber-950 border border-amber-500/40 text-amber-300 font-mono';
-      } else if (istHours < 9) {
-        // Early morning: the market has not opened yet today, so this is not "post-market".
-        statusPill.textContent = 'NSE/BSE: CLOSED (OPENS 09:15 IST) • FIGURES FROM LAST SESSION';
-        statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-400 font-mono';
+    // ---- How old is the data? Counted from the server's own clock, so a wrong PC clock does not matter ----
+    const OLD_AFTER_SECONDS = 120;
+    let dataAgeAtReceipt = null, receivedAt = 0, lastFetchFailed = false, hiddenBecauseOld = false;
+    function regularHoursIST() {
+      const n = new Date(Date.now() + (330 + new Date().getTimezoneOffset()) * 60000);
+      const d = n.getDay(), m = n.getHours() * 60 + n.getMinutes();
+      return d >= 1 && d <= 5 && m >= 555 && m <= 930;
+    }
+    function dataAgeSeconds() {
+      return dataAgeAtReceipt === null ? null : dataAgeAtReceipt + (Date.now() - receivedAt) / 1000;
+    }
+    const dataIsOld = () => regularHoursIST() && dataAgeSeconds() !== null && dataAgeSeconds() > OLD_AFTER_SECONDS;
+    function dataTimeText() {
+      const t = latestData && latestData.broad_market && latestData.broad_market.timestamp;
+      const d = t ? new Date(t) : null;
+      if (!d || isNaN(d)) return ND;
+      const day = x => x.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
+      const time = d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false });
+      return (day(d) === day(new Date()) ? '' : day(d) + ' ') + time + ' IST';
+    }
+    function showFeedStatus() {
+      const dot = c => 'w-2.5 h-2.5 rounded-full ' + c;
+      const wsLive = liveWs && liveWs.readyState === 1;
+      const banner = document.getElementById('feed-banner');
+      let text, colour, note = '';
+      if (dataAgeAtReceipt === null) {
+        text = lastFetchFailed ? 'NO CONNECTION' : 'WAITING FOR DATA';
+        colour = lastFetchFailed ? 'bg-rose-500' : 'bg-slate-500';
+        if (lastFetchFailed) note = 'The page cannot reach the server, so there are no figures to show. It keeps trying.';
+      } else if (dataIsOld()) {
+        text = 'OLD DATA'; colour = 'bg-rose-500';
+        note = `No fresh data since ${dataTimeText()}. Figures and signals are hidden until fresh data arrives.`;
+      } else if (lastFetchFailed && !wsLive) {
+        text = 'NO CONNECTION'; colour = 'bg-amber-400';
+        note = `The page cannot reach the server right now. The figures below are from ${dataTimeText()}.`;
       } else {
-        statusPill.textContent = 'NSE/BSE: CLOSED (POST-MARKET)';
-        statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-400 font-mono';
+        text = 'CONNECTED'; colour = 'bg-emerald-400';
       }
-
-      // -----------------------------------------------------------------
-      // 1. UPDATE CORE TREND REGIME & INTRADAY DIRECTIVES
-      // -----------------------------------------------------------------
-      const regime = data.market_regime || {};
-      const trend = regime.trend || {};
-      const eqDir = regime.equities_directive || {};
-      const optDir = regime.options_directive || {};
-
-      // Trend headline & description
-      if (trend.label) {
-        document.getElementById('trend-headline').textContent = trend.label;
-        document.getElementById('trend-description').textContent = trend.description;
-        const ex = (regime.metrics || {}).trend_extras || {};
-        const exEl = document.getElementById('trend-extras');
-        if (exEl) {
-          const sg = v => (v > 0 ? '+' : '') + (v || 0);
-          const parts = [];
-          if (ex.price) parts.push(`Nifty price ${sg(ex.price.points)} (${(ex.price.notes || []).join(', ') || 'n/a'})`);
-          if (ex.breadth_momentum) parts.push(`Breadth momentum ${sg(ex.breadth_momentum.points)}` + (ex.breadth_momentum.change_pct == null ? ' (needs 30 min of data)' : ` (${sg(ex.breadth_momentum.change_pct)}% of stocks in 30 min)`));
-          if (ex.sectors && ex.sectors.of) parts.push(`Sectors ${sg(ex.sectors.points)} (${ex.sectors.green}/${ex.sectors.of} green)`);
-          if (ex.oi_change && ex.oi_change.ce_oi_change != null) parts.push(`Option OI ${sg(ex.oi_change.points)} (puts +${Number(ex.oi_change.pe_oi_change).toLocaleString('en-IN')}, calls +${Number(ex.oi_change.ce_oi_change).toLocaleString('en-IN')})`);
-          exEl.textContent = parts.length ? 'Score parts: ' + parts.join(' · ') : '';
-        }
-
-        const scoreElem = document.getElementById('trend-score-badge');
-        if (scoreElem && trend.score_label) {
-          scoreElem.textContent = `CTI SCORE: ${trend.score_label}`;
-          const sc = Number(trend.score || 0);
-          scoreElem.className = `text-xs px-2 py-0.5 rounded font-mono font-black border ${
-            sc >= 20 ? 'bg-emerald-950 border-emerald-500 text-emerald-300' :
-            (sc <= -20 ? 'bg-rose-950 border-rose-500 text-rose-300' : 'bg-amber-950 border-amber-500 text-amber-300')
-          }`;
-        }
-
-        const trendCard = document.getElementById('trend-main-card');
-        if (trend.color === 'emerald') {
-          trendCard.className = 'rounded-2xl p-6 border-2 border-emerald-500/50 bg-emerald-950/30 relative overflow-hidden shadow-2xl';
-        } else if (trend.color === 'rose') {
-          trendCard.className = 'rounded-2xl p-6 border-2 border-rose-500/50 bg-rose-950/30 relative overflow-hidden shadow-2xl';
-        } else {
-          trendCard.className = 'rounded-2xl p-6 border-2 border-amber-500/50 bg-amber-950/30 relative overflow-hidden shadow-2xl';
-        }
-      }
-
-      // Update Trend Spectrum Pills
-      const pStrongUp = document.getElementById('regime-strong-up');
-      const pModUp = document.getElementById('regime-mod-up');
-      const pChoppy = document.getElementById('regime-choppy');
-      const pModDown = document.getElementById('regime-mod-down');
-      const pStrongDown = document.getElementById('regime-strong-down');
-
-      [pStrongUp, pModUp, pChoppy, pModDown, pStrongDown].forEach(p => {
-        p.className = 'p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-500 transition-all';
-      });
-
-      const tCode = trend.code || 'CHOPPY_DIVERGENT';
-      if (tCode === 'STRONG_UPTREND') {
-        pStrongUp.className = 'p-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-950/80 text-emerald-300 regime-pill-active font-black';
-      } else if (tCode === 'UPTREND') {
-        pModUp.className = 'p-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-950/80 text-emerald-300 regime-pill-active font-black';
-      } else if (tCode === 'STRONG_DOWNTREND') {
-        pStrongDown.className = 'p-2.5 rounded-xl border-2 border-rose-500 bg-rose-950/80 text-rose-300 regime-pill-active font-black';
-      } else if (tCode === 'DOWNTREND') {
-        pModDown.className = 'p-2.5 rounded-xl border-2 border-rose-500 bg-rose-950/80 text-rose-300 regime-pill-active font-black';
-      } else {
-        pChoppy.className = 'p-2.5 rounded-xl border-2 border-amber-500 bg-amber-950/80 text-amber-300 regime-pill-active font-black';
-      }
-
-      // Breadth Velocity
-      const vel = data.breadth_velocity || {};
-      const velBadge = document.getElementById('velocity-badge');
-      if (velBadge && vel.label) {
-        velBadge.textContent = `Velocity: ${vel.label}`;
-        velBadge.className = `text-xs px-2 py-0.5 rounded font-mono font-bold border ${
-          vel.color === 'emerald' ? 'bg-emerald-950 border-emerald-500 text-emerald-300' :
-          (vel.color === 'rose' ? 'bg-rose-950 border-rose-500 text-rose-300' : 'bg-slate-800 border-slate-700 text-slate-300')
-        }`;
-      }
-
-      // Sector Rotation Strip
-      const secRot = (data.broad_market && data.broad_market.sector_rotation) ? data.broad_market.sector_rotation : {};
-      const secStrip = document.getElementById('sector-rotation-strip');
-      if (secStrip && secRot.sectors && secRot.sectors.length > 0) {
-        let secHtml = '<span class="text-slate-400 font-semibold uppercase text-[10px] mr-1">Sector Rotation:</span>';
-        const secChip = (s, extra) => {
-          const isPos = s.change_pct >= 0;
-          return `
-            <span class="px-2 py-0.5 rounded font-mono ${extra ? 'font-semibold opacity-80' : 'font-bold'} text-[10px] ${
-              isPos ? 'bg-emerald-950/60 border border-emerald-800/50 text-emerald-300' : 'bg-rose-950/60 border border-rose-800/50 text-rose-300'
-            }" title="${s.full_name || s.name}${extra ? ' (display only, not in the trend score)' : ''}">
-              ${s.name} ${isPos ? '+' : ''}${s.change_pct.toFixed(2)}%
-            </span>
-          `;
-        };
-        secRot.sectors.forEach(s => { secHtml += secChip(s, false); });
-        // More sectors (Realty, PSU Bank, Fin Services ...): shown for reading only, not used in the score
-        if (Array.isArray(secRot.more_sectors) && secRot.more_sectors.length > 0) {
-          secHtml += '<span class="text-slate-500 font-semibold uppercase text-[10px] ml-2 mr-1">More:</span>';
-          secRot.more_sectors.forEach(s => { secHtml += secChip(s, true); });
-        }
-        secStrip.innerHTML = secHtml;
-      }
-
-      // Equities Directive
-      if (eqDir.action) {
-        document.getElementById('equity-action').textContent = eqDir.action;
-        document.getElementById('equity-guidance').textContent = eqDir.guidance;
-        const eqBadge = document.getElementById('equity-badge');
-        eqBadge.textContent = eqDir.badge;
-        
-        const eqColor = eqDir.color || 'amber';
-        if (eqColor === 'emerald') {
-          eqBadge.className = 'text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-emerald-950 border border-emerald-500/40 text-emerald-300';
-          document.getElementById('equity-action').className = 'text-lg md:text-xl font-black mono text-emerald-400 mt-1';
-        } else if (eqColor === 'rose') {
-          eqBadge.className = 'text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-rose-950 border border-rose-500/40 text-rose-300';
-          document.getElementById('equity-action').className = 'text-lg md:text-xl font-black mono text-rose-400 mt-1';
-        } else {
-          eqBadge.className = 'text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-amber-950 border border-amber-500/40 text-amber-300';
-          document.getElementById('equity-action').className = 'text-lg md:text-xl font-black mono text-amber-400 mt-1';
-        }
-      }
-
-      // Options Directive
-      if (optDir.action) {
-        document.getElementById('option-action').textContent = optDir.action;
-        document.getElementById('option-guidance').textContent = optDir.guidance;
-        const optBadge = document.getElementById('option-badge');
-        optBadge.textContent = optDir.badge;
-
-        const optColor = optDir.color || 'rose';
-        if (optColor === 'emerald') {
-          optBadge.className = 'text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-emerald-950 border border-emerald-500/40 text-emerald-300';
-          document.getElementById('option-action').className = 'text-lg md:text-xl font-black mono text-emerald-400 mt-1';
-        } else if (optColor === 'amber') {
-          optBadge.className = 'text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-amber-950 border border-amber-500/40 text-amber-300';
-          document.getElementById('option-action').className = 'text-lg md:text-xl font-black mono text-amber-400 mt-1';
-        } else {
-          optBadge.className = 'text-xs px-2.5 py-0.5 rounded font-mono font-bold bg-rose-950 border border-rose-500/40 text-rose-300';
-          document.getElementById('option-action').className = 'text-lg md:text-xl font-black mono text-rose-400 mt-1';
-        }
-      }
-
-      // -----------------------------------------------------------------
-      // 2. BROAD MARKET (ALL 2,266 NSE STOCKS)
-      // -----------------------------------------------------------------
-      const bm = (data.broad_market && data.broad_market.broad_market) ? data.broad_market.broad_market : {};
-      const segs = (data.broad_market && data.broad_market.segments) ? data.broad_market.segments : {};
-
-      // No made-up numbers: show "–" when NSE did not return a value
-      const fmtN = v => (v === null || v === undefined) ? '–' : Number(v).toLocaleString('en-IN');
-      const totalStocks = bm.total_stocks_evaluated;
-      const adv = bm.advances;
-      const dec = bm.declines;
-      const unc = bm.unchanged;
-      const adr = bm.advance_decline_ratio;
-
-      document.getElementById('broad-total-count').textContent = fmtN(totalStocks);
-      document.getElementById('broad-advances').textContent = fmtN(adv);
-      document.getElementById('broad-declines').textContent = fmtN(dec);
-      document.getElementById('broad-unchanged').textContent = fmtN(unc);
-      document.getElementById('broad-adr').textContent = adr == null ? '–' : `${adr} : 1`;
-      const uniEl = document.getElementById('broad-universe');
-      if (uniEl) uniEl.textContent = bm.universe_name || 'All NSE Listed Equities';
-
-      document.getElementById('broad-adv-pct').textContent = totalStocks ? `${((adv / totalStocks) * 100).toFixed(1)}% of Market` : '–';
-      document.getElementById('broad-dec-pct').textContent = totalStocks ? `${((dec / totalStocks) * 100).toFixed(1)}% of Market` : '–';
-
-      const nWabi = (data.nifty && data.nifty.wabi_score != null) ? data.nifty.wabi_score : null;
-      document.getElementById('trend-quick-summary').textContent = `${fmtN(totalStocks)} NSE Stocks (ADR ${adr == null ? '–' : adr} : 1) • Nifty WABI ${nWabi == null ? '–' : (nWabi >= 0 ? '+' : '') + nWabi.toFixed(2)}`;
-
-      if (bm.total_market_turnover_crores) {
-        document.getElementById('total-turnover').textContent = `₹${bm.total_market_turnover_crores.toLocaleString('en-IN')} Cr`;
-      }
-
-      const sentBadge = document.getElementById('broad-sentiment-badge');
-      sentBadge.textContent = bm.sentiment ? bm.sentiment.replace(/_/g, ' ') : 'BEARISH PRESSURE';
-      sentBadge.className = 'text-xs px-2.5 py-0.5 rounded font-mono font-bold ' + 
-        (adr >= 1.2 ? 'bg-emerald-950 border border-emerald-600/40 text-emerald-300' : (adr <= 0.8 ? 'bg-rose-950 border border-rose-600/40 text-rose-300' : 'bg-slate-800 text-slate-300'));
-
-      const cnt = (v, w) => v == null ? 'NO DATA' : `${v} ${w}`;
-      if (segs.nifty_500) {
-        document.getElementById('seg-500-adv').textContent = cnt(segs.nifty_500.advances, 'Adv');
-        document.getElementById('seg-500-dec').textContent = cnt(segs.nifty_500.declines, 'Dec');
-      }
-      if (segs.nifty_midcap) {
-        document.getElementById('seg-mid-adv').textContent = cnt(segs.nifty_midcap.advances, 'Adv');
-        document.getElementById('seg-mid-dec').textContent = cnt(segs.nifty_midcap.declines, 'Dec');
-      }
-      if (segs.nifty_smallcap) {
-        document.getElementById('seg-small-adv').textContent = cnt(segs.nifty_smallcap.advances, 'Adv');
-        document.getElementById('seg-small-dec').textContent = cnt(segs.nifty_smallcap.declines, 'Dec');
-      }
-
-      // -----------------------------------------------------------------
-      // 2B. DERIVATIVES & VOLATILITY RADAR (INDIA VIX • OPTIONS PCR • FUTURES)
-      // -----------------------------------------------------------------
-      const vixInfo = (data.broad_market && data.broad_market.vix) ? data.broad_market.vix : {};
-      const derivInfo = (data.broad_market && data.broad_market.derivatives) ? data.broad_market.derivatives : {};
-
-      if (vixInfo.value === null) {
-        // VIX not received (e.g. NSE site unavailable): say so instead of showing 0.00 / Low Vol
-        const vv = document.getElementById('vix-value'), vc = document.getElementById('vix-change');
-        const vp = document.getElementById('vix-pill'), vb = document.getElementById('vix-badge'), vi = document.getElementById('vix-interpretation');
-        if (vv) vv.textContent = 'N/A';
-        if (vc) { vc.textContent = ''; }
-        if (vp) vp.textContent = 'Not available';
-        if (vb) vb.textContent = vixInfo.label || 'VIX Unavailable';
-        if (vi) vi.textContent = 'India VIX is not available right now (NSE site unavailable). It is left out of the trend score.';
-      } else if (vixInfo.value !== undefined) {
-        document.getElementById('vix-value').textContent = Number(vixInfo.value).toFixed(2);
-        const vixChg = Number(vixInfo.change_pct || 0);
-        const vixChgElem = document.getElementById('vix-change');
-        if (vixChgElem) {
-          vixChgElem.textContent = `${vixChg >= 0 ? '+' : ''}${vixChg.toFixed(2)}%`;
-          vixChgElem.className = `text-xs mono font-bold ${vixChg > 0 ? 'text-rose-400' : 'text-emerald-400'}`;
-        }
-
-        const vixPill = document.getElementById('vix-pill');
-        const vixBadge = document.getElementById('vix-badge');
-        if (vixBadge) vixBadge.textContent = vixInfo.label || 'Optimal Momentum';
-        if (vixPill) {
-          vixPill.textContent = vixInfo.value < 12.0 ? 'Low Vol' : (vixInfo.value <= 16.5 ? 'Sweet Spot' : (vixInfo.value <= 21.0 ? 'Elevated' : 'High Panic'));
-        }
-
-        const vixInterp = document.getElementById('vix-interpretation');
-        if (vixInterp) {
-          if (vixInfo.value < 12.0) {
-            vixInterp.textContent = 'Low volatility: Slow price action. Extreme theta decay risk for option buyers.';
-          } else if (vixInfo.value <= 16.5) {
-            vixInterp.textContent = 'Normal volatility: Optimal momentum and premium expansion for directional option trades.';
-          } else {
-            vixInterp.textContent = 'Elevated volatility: Wide price swings. Fast intraday moves, higher stop-loss discipline needed.';
-          }
-        }
-      }
-
-      if (derivInfo.index_options_pcr === null || derivInfo.index_options_pcr === undefined) {
-        const pv = document.getElementById('pcr-value'), pp = document.getElementById('pcr-regime-pill'), pi = document.getElementById('pcr-interpretation');
-        if (pv) { pv.textContent = 'N/A'; pv.className = 'text-3xl font-black mono text-slate-500'; }
-        if (pp) { pp.textContent = 'Not available'; pp.className = 'text-[10px] px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 font-mono font-bold'; }
-        if (pi) pi.textContent = 'NSE did not publish the index options PCR in this update. It is left out of the trend score.';
-      } else {
-        const pcr = Number(derivInfo.index_options_pcr);
-        const pcrTitle = document.getElementById('pcr-interpretation');
-        const pcrValElem = document.getElementById('pcr-value');
-        if (pcrValElem) pcrValElem.textContent = pcr.toFixed(2);
-
-        const pcrPill = document.getElementById('pcr-regime-pill');
-        const pcrInterp = document.getElementById('pcr-interpretation');
-
-        if (pcr >= 1.25) {
-          if (pcrValElem) pcrValElem.className = 'text-3xl font-black mono text-emerald-400';
-          if (pcrPill) {
-            pcrPill.textContent = 'Put Writing Floor';
-            pcrPill.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-600/40 text-emerald-300 font-mono font-bold';
-          }
-          if (pcrInterp) pcrInterp.textContent = 'PCR >= 1.25 signals strong institutional Put writing support below the market on dips.';
-        } else if (pcr >= 0.85) {
-          if (pcrValElem) pcrValElem.className = 'text-3xl font-black mono text-slate-200';
-          if (pcrPill) {
-            pcrPill.textContent = 'Equilibrium';
-            pcrPill.className = 'text-[10px] px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono font-bold';
-          }
-          if (pcrInterp) pcrInterp.textContent = 'PCR balanced between 0.85 and 1.25. Call and Put writers are evenly matched.';
-        } else {
-          if (pcrValElem) pcrValElem.className = 'text-3xl font-black mono text-rose-400';
-          if (pcrPill) {
-            pcrPill.textContent = 'Call Writing Resistance';
-            pcrPill.className = 'text-[10px] px-2 py-0.5 rounded bg-rose-950/80 border border-rose-600/40 text-rose-300 font-mono font-bold';
-          }
-          if (pcrInterp) pcrInterp.textContent = 'PCR < 0.85 signals aggressive Call writing overhead. Heavy resistance on rallies.';
-        }
-      }
-      if (derivInfo.index_options_oi && document.getElementById('index-opt-oi')) {
-        document.getElementById('index-opt-oi').textContent = `${(derivInfo.index_options_oi / 1e7).toFixed(2)} Cr Contracts`;
-      }
-      if (derivInfo.nifty_futures_oi && document.getElementById('nifty-fut-oi')) {
-        document.getElementById('nifty-fut-oi').textContent = `${(derivInfo.nifty_futures_oi / 1e5).toFixed(2)} Lakh Contracts`;
-      }
-
-      if (derivInfo.nifty_futures_basis !== undefined && derivInfo.nifty_futures_basis !== null) {
-        const basis = Number(derivInfo.nifty_futures_basis);
-        const basisValElem = document.getElementById('futures-basis-value');
-        if (basisValElem) {
-          basisValElem.textContent = `${basis >= 0 ? '+' : ''}${basis.toFixed(2)}`;
-          basisValElem.className = `text-3xl font-black mono ${basis >= 0 ? 'text-emerald-400' : 'text-amber-400'}`;
-        }
-
-        const basisPill = document.getElementById('futures-basis-pill');
-        if (basisPill) {
-          basisPill.textContent = derivInfo.futures_basis_type || (basis >= 0 ? 'PREMIUM' : 'DISCOUNT');
-          basisPill.className = `text-[10px] px-2 py-0.5 rounded font-mono font-bold ${basis >= 0 ? 'bg-emerald-950/80 border border-emerald-600/40 text-emerald-300' : 'bg-amber-950/80 border border-amber-600/40 text-amber-300'}`;
-        }
-
-        if (derivInfo.nifty_futures_price && document.getElementById('fut-price-ref')) {
-          document.getElementById('fut-price-ref').textContent = Number(derivInfo.nifty_futures_price).toLocaleString('en-IN');
-        }
-        if (data.broad_market && data.broad_market.nifty_spot && document.getElementById('fut-spot-ref')) {
-          document.getElementById('fut-spot-ref').textContent = Number(data.broad_market.nifty_spot).toLocaleString('en-IN');
-        }
-        const prem = derivInfo.nifty_futures_premium_over_fair;
-        const bd = document.getElementById('futures-basis-desc');
-        if (bd && prem !== null && prem !== undefined) {
-          const p = Number(prem);
-          bd.innerHTML = `Above normal interest carry: <b class="${p >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${p >= 0 ? '+' : ''}${p.toFixed(1)} pts</b> — ` +
-            (p >= 0 ? 'traders are paying extra for longs (bullish).' : 'futures cheaper than fair value (bearish / long unwinding).');
-        }
-      }
-
-      // -----------------------------------------------------------------
-      // 3. NIFTY 50 & SENSEX 30
-      // -----------------------------------------------------------------
-      const nifty = data.nifty || {};
-      const wabi = nifty.wabi_score != null ? nifty.wabi_score : 0.0;
-      const wabiEl = document.getElementById('nifty-wabi-val');
-      if (wabiEl) {
-        wabiEl.textContent = (wabi >= 0 ? '+' : '') + wabi.toFixed(2);
-        wabiEl.className = `text-2xl font-black mono ${wabi >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-      }
-
-      const nBrdPct = nifty.stocks_above_vwap_pct != null ? nifty.stocks_above_vwap_pct : 0.0;
-      const nBrdEl = document.getElementById('nifty-breadth-pct');
-      if (nBrdEl) {
-        nBrdEl.textContent = nBrdPct.toFixed(1) + '%';
-        nBrdEl.className = `text-xl font-black mono mt-0.5 ${nBrdPct >= 50.0 ? 'text-emerald-400' : 'text-rose-400'}`;
-      }
-
-      const nAboveEl = document.getElementById('nifty-above-count');
-      if (nAboveEl) nAboveEl.textContent = `${nifty.stocks_above_vwap || 0} / ${nifty.total_constituents || 50} Stocks`;
-
-      const nThrustEl = document.getElementById('nifty-thrust-pct');
-      if (nThrustEl) {
-        const tPct = nifty.volume_thrust_pct !== undefined ? nifty.volume_thrust_pct : 50.0;
-        nThrustEl.textContent = tPct.toFixed(1) + '%';
-        nThrustEl.className = `text-xl font-black mono mt-0.5 ${tPct >= 50.0 ? 'text-emerald-400' : 'text-amber-400'}`;
-      }
-
-      const nConstAd = document.getElementById('nifty-const-ad');
-      if (nConstAd) nConstAd.textContent = `${nifty.advances !== undefined ? nifty.advances : '--'} / ${nifty.declines !== undefined ? nifty.declines : '--'}`;
-
-      const nAdRatioEl = document.getElementById('nifty-ad-ratio');
-      if (nAdRatioEl && nifty.advance_decline_ratio !== undefined) {
-        nAdRatioEl.textContent = `${nifty.advance_decline_ratio.toFixed(2)} : 1 Ratio`;
-      }
-
-      const nRegimeBadge = document.getElementById('nifty-regime-badge');
-      if (nRegimeBadge && nifty.regime) {
-        nRegimeBadge.textContent = nifty.regime.replace(/_/g, ' ');
-        nRegimeBadge.className = `text-xs px-2 py-0.5 rounded font-mono font-bold ${wabi >= 0 ? 'bg-emerald-950/80 border border-emerald-500/40 text-emerald-300' : 'bg-rose-950/80 border border-rose-500/40 text-rose-300'}`;
-      }
-
-      // Live Spot & Change & Fail-Loudly Badges
-      const bmDataStatus = data.broad_market?.data_status || (data.market_regime?.data_status) || 'UNAVAILABLE';
-      function renderIndexBadge(badgeId, st) {
-        const badge = document.getElementById(badgeId);
-        if (!badge) return;
-        badge.className = 'ml-1 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold border';
-        if (st === 'STALE') {
-          badge.textContent = 'STALE';
-          badge.classList.add('bg-amber-950', 'text-amber-300', 'border-amber-600/40');
-        } else if (st === 'MARKET_CLOSED') {
-          badge.textContent = 'MARKET CLOSED';
-          badge.classList.add('bg-blue-950', 'text-blue-300', 'border-blue-600/40');
-        } else if (st === 'UNAVAILABLE' || st === 'ERROR') {
-          badge.textContent = 'UNAVAILABLE';
-          badge.classList.add('bg-rose-950', 'text-rose-300', 'border-rose-600/40');
-        } else {
-          badge.textContent = 'LIVE';
-          badge.classList.add('bg-emerald-950', 'text-emerald-300', 'border-emerald-600/40');
-        }
-      }
-      renderIndexBadge('nifty-status-badge', bmDataStatus);
-      renderIndexBadge('sensex-status-badge', bmDataStatus);
-
-      const nSpotVal = document.getElementById('nifty-spot-val');
-      const nSpotRef = document.getElementById('nifty-spot-ref');
-      const futSpotRef = document.getElementById('fut-spot-ref');
-      if (bmDataStatus === 'STALE') {
-        if (nSpotVal) nSpotVal.textContent = '-- (STALE)';
-        if (nSpotRef) nSpotRef.textContent = '-- (STALE)';
-        if (futSpotRef) futSpotRef.textContent = '-- (STALE)';
-      } else if (data.broad_market && data.broad_market.nifty_spot) {
-        const spotNum = Number(data.broad_market.nifty_spot);
-        const spotFormatted = spotNum.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-        if (nSpotVal) nSpotVal.textContent = spotFormatted;
-        if (nSpotRef) nSpotRef.textContent = spotFormatted;
-        if (futSpotRef) futSpotRef.textContent = spotFormatted;
-      } else {
-        if (nSpotVal) nSpotVal.textContent = '--';
-        if (nSpotRef) nSpotRef.textContent = '--';
-        if (futSpotRef) futSpotRef.textContent = '--';
-      }
-      if (data.broad_market && data.broad_market.nifty_change_pct !== undefined) {
-        const nChg = data.broad_market.nifty_change_pct;
-        const nChgEl = document.getElementById('nifty-change-val');
-        if (nChgEl) {
-          nChgEl.textContent = (nChg >= 0 ? '+' : '') + nChg.toFixed(2) + '%';
-          nChgEl.className = nChg >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
-        }
-      }
-
-      // Heavyweights
-      const hwPills = document.getElementById('hw-pills-box');
-      if (hwPills) {
-        hwPills.innerHTML = '';
-        const hwMap = nifty.heavyweights || {};
-        for (const [sym, status] of Object.entries(hwMap)) {
-          const isAbove = status === 'ABOVE_VWAP';
-          hwPills.innerHTML += `
-            <div class="p-2 rounded-lg border ${isAbove ? 'bg-emerald-950/40 border-emerald-600/40 text-emerald-300' : 'bg-rose-950/40 border-rose-600/40 text-rose-300'}">
-              <div class="font-bold text-[11px]">${sym}</div>
-              <div class="text-[9px] mt-0.5">${isAbove ? '▲ > VWAP' : '▼ < VWAP'}</div>
-            </div>
-          `;
-        }
-      }
-      const hwBadge = document.getElementById('hw-ratio-badge');
-      if (hwBadge) hwBadge.textContent = `${nifty.heavyweights_above_vwap_ratio || '--'} Above VWAP`;
-
-      // Sensex 30 Card
-      const sensex = data.sensex || {};
-      const sWabi = sensex.wabi_score !== undefined ? sensex.wabi_score : 0.0;
-      const sWabiEl = document.getElementById('sensex-wabi-val');
-      if (sWabiEl) {
-        sWabiEl.textContent = (sWabi >= 0 ? '+' : '') + sWabi.toFixed(2);
-        sWabiEl.className = `text-2xl font-black mono ${sWabi >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-      }
-
-      const sBrdEl = document.getElementById('sensex-breadth-val');
-      if (sBrdEl) {
-        const sPct = sensex.stocks_above_vwap_pct !== undefined ? sensex.stocks_above_vwap_pct : 0.0;
-        sBrdEl.textContent = sPct.toFixed(1) + '%';
-        sBrdEl.className = `text-xl font-black mono mt-0.5 ${sPct >= 50.0 ? 'text-emerald-400' : 'text-rose-400'}`;
-      }
-
-      const sAboveCount = document.getElementById('sensex-above-count');
-      if (sAboveCount) sAboveCount.textContent = `${sensex.stocks_above_vwap || 0} / ${sensex.total_constituents || 30} Stocks`;
-
-      const sAdVal = document.getElementById('sensex-ad-val');
-      if (sAdVal) sAdVal.textContent = `${sensex.advances !== undefined ? sensex.advances : '--'} / ${sensex.declines !== undefined ? sensex.declines : '--'}`;
-
-      const sAdRatio = document.getElementById('sensex-ad-ratio');
-      if (sAdRatio && sensex.advance_decline_ratio !== undefined) {
-        sAdRatio.textContent = `${sensex.advance_decline_ratio.toFixed(2)} : 1 Ratio`;
-      }
-
-      const sBiasText = document.getElementById('sensex-bias-text');
-      if (sBiasText && sensex.sentiment) {
-        sBiasText.textContent = sensex.sentiment;
-        sBiasText.className = `text-xl font-black mono mt-0.5 ${sWabi >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-      }
-
-      const sSpotEl = document.getElementById('sensex-spot-val');
-      const sChgEl = document.getElementById('sensex-change-val');
-      if (bmDataStatus === 'STALE') {
-        if (sSpotEl) sSpotEl.textContent = '-- (STALE)';
-      } else if (data.broad_market && data.broad_market.sensex_spot) {
-        const sLtp = data.broad_market.sensex_spot;
-        const sChg = data.broad_market.sensex_change_pct !== undefined ? data.broad_market.sensex_change_pct : 0.0;
-        if (sSpotEl) sSpotEl.textContent = Number(sLtp).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-        if (sChgEl) {
-          sChgEl.textContent = (sChg >= 0 ? '+' : '') + Number(sChg).toFixed(2) + '%';
-          sChgEl.className = sChg >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
-        }
-      } else {
-        if (sSpotEl) sSpotEl.textContent = '--';
-      }
-
-      // Dynamic Divergence Analysis Box
-      const divBox = document.getElementById('divergence-warning-box');
-      if (divBox) {
-        const bm = data.broad_market?.broad_market || {};
-        const bAdv = bm.advances || 0;
-        const bDec = bm.declines || 0;
-        const bAdr = bm.advance_decline_ratio || 1.0;
-        if (regime.trend?.is_divergence) {
-          divBox.innerHTML = `⚠️ <b class="text-amber-300">Divergence Warning:</b> Bluechips are propped up, but across the wider exchange <b>${bDec}</b> stocks are declining vs <b>${bAdv}</b> advancing (ADR: ${bAdr}:1). High risk of bull trap.`;
-        } else if (regime.trend?.code?.includes("DOWNTREND")) {
-          divBox.innerHTML = `📉 <b class="text-rose-400">Trend Alignment:</b> Broad market and benchmark constituents are aligned in distribution. Declines (${bDec}) dominate advances (${bAdv}). Honor defensive stops.`;
-        } else {
-          divBox.innerHTML = `ℹ️ <b>Market Synchronicity:</b> Advances: <b>${bAdv}</b> | Declines: <b>${bDec}</b> (ADR: <b>${bAdr}:1</b>). Market breadth confirms current regime.`;
-        }
-      }
-
-      // -----------------------------------------------------------------
-      // 4. END-OF-DAY BTST RADAR (3:10 - 3:30 PM)
-      // -----------------------------------------------------------------
-      renderBTST(data.btst || {}, regime.btst_window_status || {});
-
-      // Update PiP floater if open
-      if (pipWindow && !pipWindow.closed) {
-        updatePiP(trend, eqDir, optDir, adr);
-      }
+      put('ws-status', text);
+      put('ws-indicator', '', dot(colour));
+      put('last-update', dataTimeText() === ND ? ND : 'Data ' + dataTimeText());
+      put('trend-time', dataTimeText() === ND ? ND : 'Data ' + dataTimeText());
+      if (banner) { banner.textContent = note; banner.style.display = note ? 'block' : 'none'; }
+    }
+    // Runs every 5 seconds: hides figures and signals that have become too old
+    function checkDataAge() {
+      if (dataIsOld() && !hiddenBecauseOld) { hiddenBecauseOld = true; render({}); }
+      showFeedStatus();
     }
 
-    function renderBTST(btst, winStatus) {
-      const banner = document.getElementById('btst-main-banner');
-      const headline = document.getElementById('btst-headline');
-      const expl = document.getElementById('btst-explanation');
-      const gatesList = document.getElementById('btst-gates-list');
-      const timeBadge = document.getElementById('btst-time-badge');
-      const statusBadge = document.getElementById('btst-status-badge');
-
-      if (winStatus.status_label) {
-        timeBadge.textContent = winStatus.status_label;
+    function updateUI(data) {
+      if (!data) return;
+      const bm = data.broad_market || {};
+      const empty = !bm.fetch_time;   // server just started: nothing collected yet
+      if (empty && latestData) return checkDataAge();
+      if (!empty) {
+        latestData = data;
+        receivedAt = Date.now();
+        const sent = Date.parse(data.timestamp) / 1000;
+        dataAgeAtReceipt = isFinite(sent) ? Math.max(0, sent - bm.fetch_time) : 0;
       }
+      hiddenBecauseOld = dataIsOld();
+      render(hiddenBecauseOld ? {} : data);
+      showFeedStatus();
+    }
 
-      const isQualified = btst.status === 'BTST_QUALIFIED' && btst.is_qualified;
-      const contractsGrid = document.getElementById('btst-contracts-grid');
+    function renderClockPill() {
+      const now = new Date();
+      const ist = new Date(now.getTime() + now.getTimezoneOffset() * 60000 + 3600000 * 5.5);
+      const day = ist.getDay(), m = ist.getHours() * 60 + ist.getMinutes();
+      const base = 'text-xs px-2.5 py-0.5 rounded font-mono ';
+      const grey = base + 'bg-slate-800/90 border border-slate-700 text-slate-400';
+      const green = base + 'bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-bold';
+      // By the clock only; the server knows about exchange holidays
+      const closed = ((latestData || {}).broad_market || {}).data_status === 'MARKET_CLOSED';
+      if (day === 0 || day === 6) put('market-status-pill', 'NSE/BSE: CLOSED (WEEKEND) • FIGURES FROM LAST SESSION', grey);
+      else if (m < 540) put('market-status-pill', 'NSE/BSE: CLOSED (OPENS 09:15 IST) • FIGURES FROM LAST SESSION', grey);
+      else if (m < 555) put('market-status-pill', 'NSE/BSE: PRE-MARKET (09:00 - 09:15 IST)', base + 'bg-amber-950 border border-amber-500/40 text-amber-300');
+      else if (m > 930) put('market-status-pill', 'NSE/BSE: CLOSED (POST-MARKET)', grey);
+      else if (closed) put('market-status-pill', 'NSE/BSE: CLOSED TODAY', grey);
+      else if (m >= 910) put('market-status-pill', '🔥 NSE/BSE: BTST WINDOW (3:10 - 3:30 PM)', green);
+      else put('market-status-pill', '🟢 NSE/BSE: REGULAR SESSION (09:15 - 15:30 IST)', green);
+    }
 
-      if (isQualified && btst.nifty_atm_contract && btst.sensex_atm_contract) {
-        contractsGrid.innerHTML = `
-          <!-- NIFTY ATM OPTION CARD -->
-          <div class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/50 relative">
-            <div class="flex items-center justify-between pb-2 border-b border-emerald-900/50">
-              <span class="text-xs font-bold text-white mono">${btst.nifty_atm_contract.contract_symbol}</span>
-              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-900 text-emerald-300 font-mono font-bold border border-emerald-600/40">
-                🎯 ACTIVE BTST CONTRACT
-              </span>
-            </div>
-            <div class="text-xs text-slate-300 mt-2 space-y-1">
-              <div>Spot: <b class="text-white mono">${btst.nifty_atm_contract.spot_price}</b> • Strike: <b class="text-emerald-300 mono">${btst.nifty_atm_contract.atm_strike} CE</b> (Step 50)</div>
-              <div>Target: <span class="text-emerald-400 mono font-bold">${btst.nifty_atm_contract.target_index_points}</span> • SL: <span class="text-rose-400 mono">${btst.nifty_atm_contract.stop_loss_invalidation}</span></div>
-            </div>
-          </div>
+    // Draws everything from `data`. A field that is missing is drawn as NO DATA, so nothing old or typed-in stays.
+    function render(data) {
+      renderClockPill();
+      const root = data.broad_market || {};
+      const bm = root.broad_market || {}, segs = root.segments || {};
+      const regime = data.market_regime || {}, trend = regime.trend || {};
+      const eqDir = regime.equities_directive || {}, optDir = regime.options_directive || {};
+      const hasCall = !!trend.code && trend.code !== 'UNKNOWN';
 
-          <!-- SENSEX ATM OPTION CARD -->
-          <div class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/50 relative">
-            <div class="flex items-center justify-between pb-2 border-b border-emerald-900/50">
-              <span class="text-xs font-bold text-white mono">${btst.sensex_atm_contract.contract_symbol}</span>
-              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-900 text-emerald-300 font-mono font-bold border border-emerald-600/40">
-                🎯 ACTIVE BTST CONTRACT
-              </span>
-            </div>
-            <div class="text-xs text-slate-300 mt-2 space-y-1">
-              <div>Spot: <b class="text-white mono">${btst.sensex_atm_contract.spot_price}</b> • Strike: <b class="text-emerald-300 mono">${btst.sensex_atm_contract.atm_strike} CE</b> (Step 100)</div>
-              <div>Target: <span class="text-emerald-400 mono font-bold">${btst.sensex_atm_contract.target_index_points}</span> • SL: <span class="text-rose-400 mono">${btst.sensex_atm_contract.stop_loss_invalidation}</span></div>
-            </div>
-          </div>
-        `;
-      } else {
-        contractsGrid.innerHTML = `
-          <div class="col-span-full p-4 rounded-xl bg-rose-950/30 border border-rose-900/50 text-center">
-            <div class="text-rose-400 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5">
-              <span>🚫</span> <span>OVERNIGHT OPTIONS STRICTLY BARRED (NO CONTRACTS TO CARRY)</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-1 max-w-xl mx-auto">
-              Market regime is choppy/divergent. Carrying overnight calls into broad distribution carries a 68% gap-down reversal risk. Keep account 100% in cash.
-            </div>
-          </div>
-        `;
+      // 1. Trend, score, directives
+      put('trend-headline', trend.label || ND, 'text-xl md:text-2xl font-black tracking-tight flex items-center gap-2 ' + tone(trend.color).text);
+      put('trend-description', trend.label ? (trend.description || '') : 'Waiting for live data. No trend call is made without it.');
+      const ex = (regime.metrics || {}).trend_extras || {}, parts = [];
+      const sg = v => num(v) === null ? ND : (v > 0 ? '+' : '') + v;
+      if (hasCall) {
+        if (ex.price) parts.push(`Nifty price ${sg(ex.price.points)} (${(ex.price.notes || []).join(', ') || 'no notes'})`);
+        if (ex.breadth_momentum) parts.push(`Breadth momentum ${sg(ex.breadth_momentum.points)}` + (ex.breadth_momentum.change_pct == null ? ' (needs 30 min of data)' : ` (${sg(ex.breadth_momentum.change_pct)}% of stocks in 30 min)`));
+        if (ex.sectors && ex.sectors.of) parts.push(`Sectors ${sg(ex.sectors.points)} (${ex.sectors.green}/${ex.sectors.of} green)`);
+        const oi = ex.oi_change || {}, oiTxt = v => (v > 0 ? '+' : '') + Number(v).toLocaleString('en-IN');
+        if (num(oi.ce_oi_change) !== null && num(oi.pe_oi_change) !== null) parts.push(`Option OI ${sg(oi.points)} (puts ${oiTxt(oi.pe_oi_change)}, calls ${oiTxt(oi.ce_oi_change)})`);
       }
+      put('trend-extras', parts.length ? 'Score parts: ' + parts.join(' · ') : '');
 
-      if (isQualified) {
-        banner.className = 'my-4 p-4 rounded-xl text-center bg-emerald-950/80 border border-emerald-500/50';
-        headline.textContent = `🎯 BTST QUALIFIED: ${btst.instrument || 'NIFTY'} CALL (LONG)`;
-        statusBadge.textContent = '🟢 BTST CALL QUALIFIED';
-        statusBadge.className = 'text-emerald-400 font-bold';
-        expl.textContent = btst.verdict_summary || 'High conviction BTST verified across Nifty & Broad Market.';
-      } else {
-        banner.className = 'my-4 p-4 rounded-xl text-center bg-rose-950/60 border border-rose-500/40';
-        headline.textContent = '🛑 HOLD 100% CASH OVERNIGHT — DO NOT BUY CALLS';
-        statusBadge.textContent = '🛑 CASH PROTECTION ACTIVE';
-        statusBadge.className = 'text-rose-400 font-bold';
-        expl.textContent = btst.verdict_summary || 'BTST not qualified right now. Calls are not to be carried overnight.';
-      }
+      const sc = hasCall ? num(trend.score) : null;
+      put('trend-score-badge', 'CTI SCORE: ' + (sc === null ? ND : (trend.score_label || sc)),
+        'text-xs px-2 py-0.5 rounded font-mono font-black ' + tone(sc === null ? 'none' : sc >= 20 ? 'emerald' : sc <= -20 ? 'rose' : 'amber').badge);
+      document.getElementById('trend-main-card').className = 'rounded-2xl p-6 border-2 relative overflow-hidden shadow-2xl ' + tone(trend.color).card;
 
-      // Render Gates
-      gatesList.innerHTML = '';
-      const passed = btst.passed_gates || [];
-      const failed = btst.reasons || [];
+      const PILLS = { STRONG_UPTREND: ['regime-strong-up', 'emerald'], UPTREND: ['regime-mod-up', 'emerald'], CHOPPY: ['regime-choppy', 'amber'],
+        CHOPPY_DIVERGENT: ['regime-choppy', 'amber'], DOWNTREND: ['regime-mod-down', 'rose'], STRONG_DOWNTREND: ['regime-strong-down', 'rose'] };
+      ['regime-strong-up', 'regime-mod-up', 'regime-choppy', 'regime-mod-down', 'regime-strong-down'].forEach(id => {
+        document.getElementById(id).className = 'p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-500 transition-all';
+      });
+      const pill = PILLS[trend.code];   // no pill is lit when there is no call
+      if (pill) document.getElementById(pill[0]).className = {
+        emerald: 'p-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-950/80 text-emerald-300 regime-pill-active font-black',
+        rose: 'p-2.5 rounded-xl border-2 border-rose-500 bg-rose-950/80 text-rose-300 regime-pill-active font-black',
+        amber: 'p-2.5 rounded-xl border-2 border-amber-500 bg-amber-950/80 text-amber-300 regime-pill-active font-black' }[pill[1]];
 
-      passed.forEach(g => {
-        gatesList.innerHTML += `
-          <div class="flex items-start gap-2 p-2 rounded bg-emerald-950/30 border border-emerald-900/40 text-emerald-300">
-            <span class="text-emerald-400 font-bold">✓</span>
-            <span>${g}</span>
-          </div>
-        `;
+      const vel = data.breadth_velocity || {};
+      put('velocity-badge', 'Velocity: ' + (vel.label || ND), 'text-xs px-2 py-0.5 rounded font-mono font-bold ' + tone(vel.color).badge);
+
+      const secRot = root.sector_rotation || {};
+      const chip = (s, extra) => {
+        const c = num(s.change_pct), none = c === null || s.change_missing;
+        const cls = none ? 'bg-slate-800 border border-slate-700 text-slate-400' : c >= 0 ? 'bg-emerald-950/60 border border-emerald-800/50 text-emerald-300' : 'bg-rose-950/60 border border-rose-800/50 text-rose-300';
+        return `<span class="px-2 py-0.5 rounded font-mono ${extra ? 'font-semibold opacity-80' : 'font-bold'} text-[10px] ${cls}" title="${s.full_name || s.name}${extra ? ' (display only, not in the trend score)' : ''}">${s.name} ${none ? ND : signed(c, 2) + '%'}</span> `;
+      };
+      const secs = secRot.sectors || [], more = secRot.more_sectors || [];
+      document.getElementById('sector-rotation-strip').innerHTML =
+        '<span class="text-slate-400 font-semibold uppercase text-[10px] mr-1">Sector Rotation:</span>'
+        + (secs.length ? secs.map(s => chip(s, false)).join('') : `<span class="text-slate-500 font-mono text-[10px]">${ND}</span>`)
+        + (more.length ? '<span class="text-slate-500 font-semibold uppercase text-[10px] ml-2 mr-1">More:</span>' + more.map(s => chip(s, true)).join('') : '');
+
+      const directive = (prefix, d) => {
+        const t = tone(d.action ? d.color : 'none');
+        put(prefix + '-action', d.action || ND, 'text-lg md:text-xl font-black mono mt-1 ' + t.text);
+        put(prefix + '-badge', d.badge || ND, 'text-xs px-2.5 py-0.5 rounded font-mono font-bold ' + t.badge);
+        put(prefix + '-guidance', d.action ? (d.guidance || '') : 'No guidance is given without live data.');
+      };
+      directive('equity', eqDir);
+      directive('option', optDir);
+
+      // 2. All-NSE breadth
+      const total = num(bm.total_stocks_evaluated), adv = num(bm.advances), dec = num(bm.declines), adr = num(bm.advance_decline_ratio);
+      const share = v => total && v !== null ? `${((v / total) * 100).toFixed(1)}% of Market` : ND;
+      put('broad-total-count', fmtN(total));
+      put('broad-advances', fmtN(adv));
+      put('broad-declines', fmtN(dec));
+      put('broad-unchanged', fmtN(bm.unchanged));
+      put('broad-adr', adr === null ? ND : `${adr} : 1`, 'text-2xl font-black mono mt-1 ' + (adr === null ? 'text-slate-400' : adr >= 1 ? 'text-emerald-400' : 'text-rose-400'));
+      put('broad-universe', total === null ? 'No count received' : (bm.universe_name || 'NSE listed equities'));
+      put('broad-adv-pct', share(adv));
+      put('broad-dec-pct', share(dec));
+      const nWabi = num((data.nifty || {}).wabi_score);
+      put('trend-quick-summary', total === null && nWabi === null ? ND
+        : `${total === null ? 'NSE breadth ' + ND : fmtN(total) + ' NSE stocks (ADR ' + (adr === null ? ND : adr + ' : 1') + ')'} • Nifty WABI ${nWabi === null ? ND : signed(nWabi, 2)}`);
+      const turn = num(bm.total_market_turnover_crores), day = bm.turnover_day === 'yesterday' ? ' (previous day)' : '';
+      put('total-turnover', turn ? `₹${turn.toLocaleString('en-IN')} Cr${day}` : ND);
+      put('total-volume', num(bm.total_market_volume) ? fmtN(bm.total_market_volume) + day : ND);
+      const sent = bm.sentiment && bm.sentiment !== 'UNKNOWN' ? bm.sentiment : null;
+      put('broad-sentiment-badge', sent ? sent.replace(/_/g, ' ') : ND,
+        'text-xs px-2.5 py-0.5 rounded font-mono font-bold ' + tone(adr === null ? 'none' : adr >= 1.2 ? 'emerald' : adr <= 0.8 ? 'rose' : 'none').badge);
+      const cnt = (v, w) => num(v) === null ? ND : `${v} ${w}`;
+      [['500', 'nifty_500'], ['mid', 'nifty_midcap'], ['small', 'nifty_smallcap']].forEach(([id, key]) => {
+        put(`seg-${id}-adv`, cnt((segs[key] || {}).advances, 'Adv'));
+        put(`seg-${id}-dec`, cnt((segs[key] || {}).declines, 'Dec'));
       });
 
-      failed.forEach(g => {
-        gatesList.innerHTML += `
-          <div class="flex items-start gap-2 p-2.5 rounded bg-rose-950/60 border border-rose-600/50 text-rose-200">
-            <span class="text-rose-400 font-black text-sm">🛑 VETO:</span>
-            <span class="font-semibold">${g}</span>
-          </div>
-        `;
-      });
+      // 2B. VIX, PCR, futures
+      const vixInfo = root.vix || {}, der = root.derivatives || {};
+      const vix = num(vixInfo.value), vixChg = vix === null ? null : num(vixInfo.change_pct);
+      put('vix-value', vix === null ? ND : vix.toFixed(2));
+      put('vix-change', vixChg === null ? 'Change: ' + ND : signed(vixChg, 2) + '%', 'text-xs mono font-bold ' + (vixChg === null ? 'text-slate-400' : vixChg > 0 ? 'text-rose-400' : 'text-emerald-400'));
+      const vixTone = tone(vix === null ? 'none' : vix <= 16.5 ? 'none' : 'amber').badge;
+      put('vix-pill', vix === null ? ND : vix < 12 ? 'Low' : vix <= 16.5 ? 'Normal' : vix <= 21 ? 'Elevated' : 'High', 'text-[11px] px-2 py-0.5 rounded font-mono font-bold ' + vixTone);
+      put('vix-badge', vix === null ? 'VIX: ' + ND : (vixInfo.label || 'VIX ' + vix.toFixed(2)), 'text-xs px-2.5 py-0.5 rounded font-mono font-bold ' + vixTone);
+      put('vix-interpretation', vix === null ? 'India VIX was not received. It is left out of the trend score.'
+        : vix < 12 ? 'Below 12: small price swings expected.' : vix <= 16.5 ? 'Between 12 and 16.5: normal price swings expected.' : 'Above 16.5: wider price swings expected.');
+
+      const pcr = num(der.index_options_pcr);
+      const pcrC = pcr === null ? 'none' : pcr >= 1.25 ? 'emerald' : pcr >= 0.85 ? 'none' : 'rose';
+      put('pcr-value', pcr === null ? ND : pcr.toFixed(2), 'text-3xl font-black mono ' + (pcr !== null && pcrC === 'none' ? 'text-slate-200' : tone(pcrC).text));
+      put('pcr-regime-pill', pcr === null ? ND : pcr >= 1.25 ? 'More puts open' : pcr >= 0.85 ? 'Balanced' : 'More calls open', 'text-[10px] px-2 py-0.5 rounded font-mono font-bold ' + tone(pcrC).badge);
+      put('pcr-interpretation', pcr === null ? 'The put-call ratio was not received. It is left out of the trend score.'
+        : pcr >= 1.25 ? 'PCR is 1.25 or more: clearly more open puts than calls. Often read as support below the market.'
+        : pcr >= 0.85 ? 'PCR is between 0.85 and 1.25: open puts and calls are roughly balanced.'
+        : 'PCR is below 0.85: more open calls than puts. Often read as resistance above the market.');
+      put('index-opt-oi', num(der.index_options_oi) ? `${(der.index_options_oi / 1e7).toFixed(2)} Cr Contracts` : ND);
+      put('nifty-fut-oi', num(der.nifty_futures_oi) ? `${(der.nifty_futures_oi / 1e5).toFixed(2)} Lakh Contracts` : ND);
+
+      const basis = num(der.nifty_futures_basis), basisC = basis === null ? 'none' : basis >= 0 ? 'emerald' : 'amber';
+      put('futures-basis-value', basis === null ? ND : signed(basis, 2), 'text-3xl font-black mono ' + tone(basisC).text);
+      put('futures-basis-pill', basis === null ? ND : basis >= 0 ? 'PREMIUM' : 'DISCOUNT', 'text-[10px] px-2 py-0.5 rounded font-mono font-bold ' + tone(basisC).badge);
+      const stale = root.data_status === 'STALE';
+      const spot = stale ? null : num(root.nifty_spot) || null, sSpot = stale ? null : num(root.sensex_spot) || null;
+      const futPx = basis === null ? null : num(der.nifty_futures_price) || null;
+      const prem = basis === null ? null : num(der.nifty_futures_premium_over_fair);
+      put('futures-basis-desc', `Futures: ${futPx === null ? ND : fmtN(futPx)} vs Spot: ${spot === null ? ND : fmtPx(spot)}.`
+        + (prem === null ? '' : ` ${signed(prem, 1)} pts against fair value (interest carry assumed at 6.5% a year).`));
+
+      // 3. Nifty 50 and Sensex 30
+      const paintBreadth = (d, ids) => {
+        const wabi = num(d.wabi_score), pct = num(d.stocks_above_vwap_pct), n = num(d.total_constituents), up = num(d.stocks_above_vwap), est = num(d.vwap_estimated_count);
+        const col = (v, mid) => v === null ? 'text-slate-400' : v >= mid ? 'text-emerald-400' : 'text-rose-400';
+        put(ids.wabi, wabi === null ? ND : signed(wabi, 2), 'text-2xl font-black mono ' + col(wabi, 0));
+        put(ids.pct, pct === null ? ND : pct.toFixed(1) + '%', 'text-xl font-black mono mt-0.5 ' + col(pct, 50));
+        put(ids.count, up === null || n === null ? ND : `${up} / ${n} Stocks`);
+        put(ids.est, est ? `Day VWAP is estimated from the day's high, low and last price for ${est} of ${n} stocks (no candle data).` : '');
+        put(ids.ad, num(d.advances) === null || num(d.declines) === null ? ND : `${d.advances} / ${d.declines}`);
+        put(ids.ratio, num(d.advance_decline_ratio) === null ? ND : `${Number(d.advance_decline_ratio).toFixed(2)} : 1 Ratio`);
+        return wabi;
+      };
+      const nifty = data.nifty || {}, sensex = data.sensex || {};
+      const wabi = paintBreadth(nifty, { wabi: 'nifty-wabi-val', pct: 'nifty-breadth-pct', count: 'nifty-above-count', est: 'nifty-vwap-note', ad: 'nifty-const-ad', ratio: 'nifty-ad-ratio' });
+      const sWabi = paintBreadth(sensex, { wabi: 'sensex-wabi-val', pct: 'sensex-breadth-val', count: 'sensex-above-count', est: 'sensex-vwap-note', ad: 'sensex-ad-val', ratio: 'sensex-ad-ratio' });
+      const thrust = num(nifty.volume_thrust_pct);
+      put('nifty-thrust-pct', thrust === null ? ND : thrust.toFixed(1) + '%', 'text-xl font-black mono mt-0.5 ' + (thrust === null ? 'text-slate-400' : thrust >= 50 ? 'text-emerald-400' : 'text-amber-400'));
+      const side = v => v === null ? 'none' : v >= 0 ? 'emerald' : 'rose';
+      put('nifty-regime-badge', nifty.regime && wabi !== null ? nifty.regime.replace(/_/g, ' ') : ND, 'text-xs px-2 py-0.5 rounded font-mono font-bold ' + tone(side(wabi)).badge);
+      put('sensex-bias-text', sensex.sentiment && sWabi !== null ? sensex.sentiment.replace(/_/g, ' ') : ND, 'text-xl font-black mono mt-0.5 ' + tone(side(sWabi)).text);
+
+      const indexSpot = (key, px, chg) => {
+        const c = px === null ? null : num(chg), st = root.data_status;
+        put(key + '-spot-val', px === null ? ND : fmtPx(px));
+        put(key + '-change-val', c === null ? ND : signed(c, 2) + '%', 'font-bold ' + (c === null ? 'text-slate-400' : c >= 0 ? 'text-emerald-400' : 'text-rose-400'));
+        const [label, t] = px === null ? [stale ? 'STALE' : ND, 'none'] : st === 'MARKET_CLOSED' ? ['MARKET CLOSED', 'none'] : (st === 'OK' || st === 'PARTIAL') ? ['LIVE', 'emerald'] : [ND, 'none'];
+        put(key + '-status-badge', label, 'ml-1 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ' + tone(t).badge);
+      };
+      indexSpot('nifty', spot, root.nifty_change_pct);
+      indexSpot('sensex', sSpot, root.sensex_change_pct);
+
+      const hw = Object.entries(nifty.heavyweights || {});
+      document.getElementById('hw-pills-box').innerHTML = hw.length ? hw.map(([sym, status]) => {
+        const above = status === 'ABOVE_VWAP';
+        return `<div class="p-2 rounded-lg border ${above ? 'bg-emerald-950/40 border-emerald-600/40 text-emerald-300' : 'bg-rose-950/40 border-rose-600/40 text-rose-300'}">
+              <div class="font-bold text-[11px]">${sym}</div><div class="text-[9px] mt-0.5">${above ? '▲ &gt; VWAP' : '▼ &lt; VWAP'}</div></div>`;
+      }).join('') : `<div class="col-span-full text-slate-500">${ND}</div>`;
+      put('hw-ratio-badge', hw.length ? `${nifty.heavyweights_above_vwap_ratio} Above VWAP` : ND);
+
+      const divBox = document.getElementById('divergence-warning-box');
+      if (adv === null || dec === null || adr === null) {
+        divBox.innerHTML = `<b>All-NSE breadth:</b> ${ND}`;
+      } else {
+        const counts = `<b>${fmtN(adv)}</b> stocks are rising and <b>${fmtN(dec)}</b> are falling across NSE (ADR ${adr} : 1).`;
+        divBox.innerHTML = trend.is_divergence ? `⚠️ <b class="text-amber-300">Divergence:</b> the large index stocks are holding up while most NSE stocks are falling. ${counts}`
+          : `ℹ️ <b>All-NSE breadth:</b> ${counts}`;
+      }
+
+      // 4. BTST and the floater
+      renderBTST(data.btst || {}, regime.btst_status);
+      updatePiP(data);
+    }
+
+    // 'QUALIFIED', 'NO_TRADE' or 'NO_DATA' (a figure the check needs is missing)
+    function btstState(b) {
+      if (!b || !b.status || b.data_status === 'NO_DATA') return 'NO_DATA';
+      return b.status === 'BTST_QUALIFIED' && b.is_qualified ? 'QUALIFIED' : 'NO_TRADE';
+    }
+    function renderBTST(btst, windowStatus) {
+      const state = btstState(btst), c = { QUALIFIED: 'emerald', NO_TRADE: 'rose', NO_DATA: 'none' }[state], t = tone(c);
+      put('btst-time-badge', windowStatus || 'WINDOW: 3:10 - 3:30 PM');
+      document.getElementById('btst-main-banner').className = 'my-4 p-4 rounded-xl text-center border ' + t.card;
+      put('btst-status-badge', { QUALIFIED: '🟢 BTST CALL QUALIFIED', NO_TRADE: '🛑 NO BTST TRADE', NO_DATA: ND }[state], 'font-bold ' + t.text);
+      put('btst-headline', state === 'QUALIFIED' ? `🎯 BTST QUALIFIED: ${btst.instrument || ''} CALL (LONG)` : state === 'NO_TRADE' ? '🛑 HOLD CASH OVERNIGHT: DO NOT BUY CALLS' : ND);
+      put('btst-explanation', state === 'NO_DATA' ? (btst.status ? btst.verdict_summary : 'No BTST answer is given without fresh figures.') : (btst.verdict_summary || ''));
+
+      const card = k => `<div class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/50">
+            <div class="text-xs font-bold text-white mono pb-2 border-b border-emerald-900/50">${k.contract_symbol}</div>
+            <div class="text-xs text-slate-300 mt-2 space-y-1">
+              <div>Spot: <b class="text-white mono">${k.spot_price}</b> • Nearest strike: <b class="text-emerald-300 mono">${k.atm_strike} CE</b></div>
+              <div>Expiry: <b class="text-white mono">${k.expiry_date || ND + ' (check it in your broker app)'}</b></div>
+              <div>Exit rule: <span class="text-rose-400 mono">${k.stop_loss_invalidation}</span></div>
+            </div></div>`;
+      const cards = state === 'QUALIFIED' ? [btst.nifty_atm_contract, btst.sensex_atm_contract].filter(Boolean) : [];
+      document.getElementById('btst-contracts-grid').innerHTML = cards.length ? cards.map(card).join('')
+        : `<div class="col-span-full p-4 rounded-xl border text-center text-xs font-bold uppercase tracking-wider ${t.card} ${t.text}">${state === 'NO_TRADE' ? '🚫 No option contract to carry overnight' : 'Option contract: ' + ND}</div>`;
+
+      const row = (g, ok) => `<div class="flex items-start gap-2 p-2 rounded border ${ok ? 'bg-emerald-950/30 border-emerald-900/40 text-emerald-300' : 'bg-rose-950/60 border-rose-600/50 text-rose-200'}">
+            <span class="font-bold">${ok ? '✓' : '✕'}</span><span>${g}</span></div>`;
+      const rows = (btst.passed_gates || []).map(g => row(g, true)).concat((btst.reasons || []).map(g => row(g, false)));
+      document.getElementById('btst-gates-list').innerHTML = rows.length ? rows.join('') : `<div class="text-slate-500">${ND}</div>`;
     }
 
     async function triggerCustomAlert() {
@@ -1400,39 +1032,41 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
             <div style="background:#070b12; color:#e2e8f0; font-family:sans-serif; padding:10px; height:100%; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; user-select:none;">
               <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; padding-bottom:4px;">
                 <div style="font-weight:bold; font-size:11px; color:#10b981;">⨁ Crestora HUD</div>
-                <div id="pip-time" style="font-size:10px; font-family:monospace; color:#64748b;">--:--:--</div>
+                <div id="pip-time" style="font-size:10px; font-family:monospace; color:#64748b;">NO DATA</div>
               </div>
               <div style="display:flex; gap:6px; margin-top:4px;">
                 <div style="text-align:center; flex:1; background:#0f172a; padding:4px; border-radius:6px; border:1px solid #1e293b;">
                   <div style="font-size:8px; color:#64748b;">NIFTY 50</div>
-                  <div id="nifty-px-pip" style="font-size:13px; font-weight:bold; font-family:monospace;">--</div>
-                  <div id="nifty-chg-pip" style="font-size:10px; font-weight:bold; font-family:monospace; color:#64748b;">--</div>
+                  <div id="nifty-px-pip" style="font-size:13px; font-weight:bold; font-family:monospace;">NO DATA</div>
+                  <div id="nifty-chg-pip" style="font-size:10px; font-weight:bold; font-family:monospace; color:#64748b;"></div>
                 </div>
                 <div style="text-align:center; flex:1; background:#0f172a; padding:4px; border-radius:6px; border:1px solid #1e293b;">
                   <div style="font-size:8px; color:#64748b;">SENSEX</div>
-                  <div id="sensex-px-pip" style="font-size:13px; font-weight:bold; font-family:monospace;">--</div>
-                  <div id="sensex-chg-pip" style="font-size:10px; font-weight:bold; font-family:monospace; color:#64748b;">--</div>
+                  <div id="sensex-px-pip" style="font-size:13px; font-weight:bold; font-family:monospace;">NO DATA</div>
+                  <div id="sensex-chg-pip" style="font-size:10px; font-weight:bold; font-family:monospace; color:#64748b;"></div>
                 </div>
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; margin:4px 0; gap:6px;">
                 <div style="text-align:center; flex:1; background:#0f172a; padding:4px; border-radius:6px; border:1px solid #1e293b;">
                   <div style="font-size:8px; color:#64748b;">TREND</div>
-                  <div id="pip-trend" style="font-size:11px; font-weight:bold; font-family:monospace; color:#f59e0b;">CHOPPY</div>
+                  <div id="pip-trend" style="font-size:11px; font-weight:bold; font-family:monospace; color:#94a3b8;">NO DATA</div>
                 </div>
                 <div style="text-align:center; flex:1; background:#0f172a; padding:4px; border-radius:6px; border:1px solid #1e293b;">
                   <div style="font-size:8px; color:#64748b;">EQUITIES</div>
-                  <div id="pip-equity" style="font-size:11px; font-weight:bold; font-family:monospace; color:#f59e0b;">AVOID BUYS</div>
+                  <div id="pip-equity" style="font-size:11px; font-weight:bold; font-family:monospace; color:#94a3b8;">NO DATA</div>
                 </div>
                 <div style="text-align:center; flex:1; background:#0f172a; padding:4px; border-radius:6px; border:1px solid #1e293b;">
                   <div style="font-size:8px; color:#64748b;">OPTIONS</div>
-                  <div id="pip-option" style="font-size:11px; font-weight:bold; font-family:monospace; color:#f43f5e;">NO OPTIONS</div>
+                  <div id="pip-option" style="font-size:11px; font-weight:bold; font-family:monospace; color:#94a3b8;">NO DATA</div>
                 </div>
               </div>
-              <div id="pip-btst" style="background:#4c0519; color:#fecdd3; border-radius:6px; padding:4px 8px; font-size:10px; font-weight:bold; font-family:monospace; text-align:center;">
-                NSE 2,266 Equities: ADR 0.50 : 1 • BTST: HOLD CASH
+              <div id="pip-btst" style="background:#1e293b; color:#e2e8f0; border-radius:6px; padding:4px 8px; font-size:10px; font-weight:bold; font-family:monospace; text-align:center;">
+                NSE ADR: NO DATA • BTST: NO DATA
               </div>
             </div>
           `;
+          updatePiP(latestData && !dataIsOld() ? latestData : {});
+          __lastPoll = {};
         } catch (e) {
           window.open('/static/floater.html', 'FinPlusFloater', 'width=420,height=235,alwaysOnTop=yes,resizable=yes');
         }
@@ -1441,78 +1075,63 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       }
     }
 
-    function updatePiP(trend, eqDir, optDir, adr) {
+    const SHORT_TREND = { STRONG_UPTREND: 'STRONG UP', UPTREND: 'UPTREND', CHOPPY: 'CHOPPY', CHOPPY_DIVERGENT: 'MIXED', DOWNTREND: 'DOWNTREND', STRONG_DOWNTREND: 'STRONG DOWN' };
+    function updatePiP(data) {
+      if (!pipWindow || pipWindow.closed) return;
       try {
-        const pTime = pipWindow.document.getElementById('pip-time');
-        const pTrend = pipWindow.document.getElementById('pip-trend');
-        const pEquity = pipWindow.document.getElementById('pip-equity');
-        const pOption = pipWindow.document.getElementById('pip-option');
-        const pBtst = pipWindow.document.getElementById('pip-btst');
-
-        if (pTime) pTime.textContent = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' });
-        if (pTrend) {
-          pTrend.textContent = trend.label ? trend.label.split(' ')[0] : 'CHOPPY';
-          pTrend.style.color = trend.color === 'emerald' ? '#10b981' : (trend.color === 'rose' ? '#f43f5e' : '#f59e0b');
-        }
-        if (pEquity) {
-          pEquity.textContent = eqDir.badge || 'SIT CASH';
-          pEquity.style.color = eqDir.color === 'emerald' ? '#10b981' : (eqDir.color === 'rose' ? '#f43f5e' : '#f59e0b');
-        }
-        if (pOption) {
-          pOption.textContent = optDir.badge ? (optDir.badge.includes('DO NOT') ? 'NO OPTIONS' : optDir.badge) : 'NO OPTIONS';
-          pOption.style.color = optDir.color === 'emerald' ? '#10b981' : (optDir.color === 'rose' ? '#f43f5e' : '#f59e0b');
-        }
-        if (pBtst) {
-          pBtst.textContent = `NSE: ADR ${adr}:1 • 3:10 PM BTST: HOLD CASH`;
-        }
+        const r = data.market_regime || {}, trend = r.trend || {}, eq = r.equities_directive || {}, opt = r.options_directive || {};
+        const colour = c => ({ emerald: '#10b981', rose: '#f43f5e', amber: '#f59e0b' }[c] || '#94a3b8');
+        const show = (id, text, c) => { const e = pipWindow.document.getElementById(id); if (e) { e.textContent = text; if (c) e.style.color = c; } };
+        const adr = num(((data.broad_market || {}).broad_market || {}).advance_decline_ratio);
+        show('pip-time', dataTimeText());
+        show('pip-trend', SHORT_TREND[trend.code] || (trend.label === 'MARKET CLOSED' ? 'CLOSED' : ND), colour(trend.color));
+        show('pip-equity', eq.badge || ND, colour(eq.color));
+        show('pip-option', opt.badge || ND, colour(opt.color));
+        show('pip-btst', `NSE ADR: ${adr === null ? ND : adr + ' : 1'} • BTST: ${{ QUALIFIED: 'CALL QUALIFIED', NO_TRADE: 'HOLD CASH', NO_DATA: ND }[btstState(data.btst)]}`);
       } catch (err) {
         console.error("Error updating PiP", err);
       }
     }
 
     // Immediate REST snapshot for instant UI paint, followed by live WebSocket streaming
-    fetch('/api/breadth?_t=' + Date.now(), {
-      cache: 'no-store',
-      headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
-    })
-      .then(res => res.json())
-      .then(snapshot => {
-        if (snapshot) updateUI(snapshot);
-      })
-      .catch(err => console.warn('Initial REST breadth fetch:', err))
-      .finally(() => {
-        initWebSocket();
-      });
-  
+    pollLiveBreadth().finally(initWebSocket);
+    setInterval(checkDataAge, 5000);
+
   // Live Nifty & Sensex (broker feed, every 2 s)
+  const indexChange = (c, p) => c == null && p == null ? 'change: NO DATA'
+    : (c != null ? (c >= 0 ? '+' : '') + c.toFixed(2) : '') + (p != null ? ' (' + (p >= 0 ? '+' : '') + p.toFixed(2) + '%)' : '');
   function paintIndex(key, q) {
     const px = document.getElementById(key + '-px'), ch = document.getElementById(key + '-chg');
     if (!px || !ch) return;
-    if (!q || q.price == null) { px.textContent = '--'; ch.textContent = 'no data'; ch.className = 'text-slate-500'; return; }
+    if (!q || q.price == null) { px.textContent = 'NO DATA'; ch.textContent = ''; ch.className = 'text-slate-500'; return; }
     px.textContent = q.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const c = q.change, p = q.change_pct;
     const up = (c ?? p ?? 0) >= 0;
-    ch.textContent = (c != null ? (up ? '+' : '') + c.toFixed(2) : '') + (p != null ? ' (' + (up ? '+' : '') + p.toFixed(2) + '%)' : '');
+    ch.textContent = indexChange(c, p);
     ch.className = up ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold';
   }
+  let lastIndexOk = 0;
   async function pollIndexLive() {
     try {
       const r = await fetch('/api/index-live?_t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
       const d = await r.json();
       paintIndex('nifty', d.nifty); paintIndex('sensex', d.sensex);
       paintPip('nifty', d.nifty); paintPip('sensex', d.sensex);
-    } catch (e) { /* keep last values */ }
+      lastIndexOk = Date.now();
+    } catch (e) {
+      if (Date.now() - lastIndexOk > 30000) ['nifty', 'sensex'].forEach(k => { paintIndex(k, null); paintPip(k, null); });
+    }
   }
   function paintPip(key, q) {
     try {
       if (!pipWindow || pipWindow.closed) return;
       const px = pipWindow.document.getElementById(key + '-px-pip'), ch = pipWindow.document.getElementById(key + '-chg-pip');
       if (!px || !ch) return;
-      if (!q || q.price == null) { px.textContent = '--'; ch.textContent = 'no data'; ch.style.color = '#64748b'; return; }
+      if (!q || q.price == null) { px.textContent = 'NO DATA'; ch.textContent = ''; ch.style.color = '#64748b'; return; }
       const c = q.change, p = q.change_pct, up = (c ?? p ?? 0) >= 0;
       px.textContent = q.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       px.style.color = up ? '#a7f3d0' : '#fecdd3';
-      ch.textContent = (c != null ? (up ? '+' : '') + c.toFixed(2) : '') + (p != null ? ' (' + (up ? '+' : '') + p.toFixed(2) + '%)' : '');
+      ch.textContent = indexChange(c, p);
       ch.style.color = up ? '#10b981' : '#f43f5e';
     } catch (e) {}
   }

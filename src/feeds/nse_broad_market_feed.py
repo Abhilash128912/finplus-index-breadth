@@ -7,7 +7,7 @@ Standard: ISO-8601, Zero Fabricated Data
 
 Fetches official exchange-wide breadth across ALL actively traded NSE equities (~2,900 main-board stocks):
 - Complete exchange Advances, Declines, Unchanged (Full Market Depth)
-- NIFTY 500 Institutional Breadth (96% of India's Market Capitalization)
+- NIFTY 500 breadth
 - Midcap 150 & Smallcap 250 breadth
 - Exchange-wide Total Market Turnover (₹1.10 Lakh Crores) & Traded Volume
 """
@@ -534,6 +534,7 @@ class NSEBroadMarketFeed:
                 "full_name": sec_name,
                 "last": last,
                 "change_pct": chg,
+                **({"change_missing": True} if sec_data.get("percentChange") is None else {}),   # page shows NO DATA
             })
         rows.sort(key=lambda x: x["change_pct"], reverse=True)
         return rows
@@ -1124,8 +1125,8 @@ class NSEBroadMarketFeed:
 
         # Segment counts only when NSE actually returns them (no estimated segment breadth)
         if True:
-            n50_adv = int(nifty_50["advances"]) if nifty_50.get("advances") is not None else (n500_adv if n500_adv > 0 else None)
-            n50_dec = int(nifty_50["declines"]) if nifty_50.get("declines") is not None else (n500_dec if n500_dec > 0 else None)
+            n50_adv = int(nifty_50["advances"]) if nifty_50.get("advances") is not None else None
+            n50_dec = int(nifty_50["declines"]) if nifty_50.get("declines") is not None else None
 
             # Nifty 500 / Midcap 150 / Smallcap 250 counts from the same broker quotes when NSE gives none
             segs = (exch or {}).get("segments") or {}
@@ -1167,27 +1168,27 @@ class NSEBroadMarketFeed:
             vix_label = "VIX Unavailable"
         elif vix_val < 12.0:
             vix_regime = "LOW_VOLATILITY_THETA_DECAY"
-            vix_label = "Low Volatility (High Theta Bleed)"
+            vix_label = "Low Volatility"
         elif vix_val <= 16.5:
             vix_regime = "NORMAL_MOMENTUM_SWEET_SPOT"
-            vix_label = "Optimal Momentum (Sweet Spot)"
+            vix_label = "Normal Volatility"
         elif vix_val <= 21.0:
             vix_regime = "ELEVATED_VOLATILITY"
-            vix_label = "Elevated Volatility (Wide Swings)"
+            vix_label = "Elevated Volatility"
         else:
             vix_regime = "HIGH_PANIC_EVENT"
-            vix_label = "High Volatility (Event Risk / IV Crush)"
+            vix_label = "High Volatility"
 
         # Parse PCR Regime
         if pcr_val is not None and pcr_val >= 1.25:
             pcr_regime = "BULLISH_PUT_WRITING_SUPPORT"
-            pcr_label = "Bullish Floor (Put Writing Dominates)"
+            pcr_label = "More puts open than calls"
         elif pcr_val is not None and pcr_val >= 0.85:
             pcr_regime = "NEUTRAL_EQUILIBRIUM"
-            pcr_label = "Equilibrium (Balanced OI)"
+            pcr_label = "Balanced puts and calls"
         elif pcr_val is not None:
             pcr_regime = "CALL_WRITING_RESISTANCE"
-            pcr_label = "Overhead Resistance (Call Writing Dominates)"
+            pcr_label = "More calls open than puts"
         else:
             pcr_regime = "UNKNOWN"
             pcr_label = "PCR Unavailable"
@@ -1334,13 +1335,13 @@ class NSEBroadMarketFeed:
                 "pe_oi_change": chain_pcr["pe_oi_change"] if chain_pcr else None,
                 "pcr_regime": pcr_regime,
                 "pcr_label": pcr_label,
-                "index_options_oi": index_opt_oi,
-                "stock_options_oi": stock_opt_oi,
-                "nifty_futures_price": fut_price,
+                "index_options_oi": index_opt_oi or None,   # 0 only ever meant "not received"
+                "stock_options_oi": stock_opt_oi or None,
+                "nifty_futures_price": fut_price or None,
                 "nifty_futures_basis": fut_basis,
                 "nifty_futures_premium_over_fair": fut_premium_over_fair,  # basis minus interest carry to expiry
-                "futures_basis_type": "PREMIUM" if (fut_basis is not None and fut_basis >= 0) else "DISCOUNT",
-                "nifty_futures_oi": fut_oi,
+                "futures_basis_type": "UNKNOWN" if fut_basis is None else ("PREMIUM" if fut_basis >= 0 else "DISCOUNT"),
+                "nifty_futures_oi": fut_oi or None,
             },
             "broad_market": {
                 "universe_name": universe_name,
@@ -1356,6 +1357,7 @@ class NSEBroadMarketFeed:
                 ),
                 "total_market_volume": total_volume,
                 "total_market_turnover_crores": total_value_cr,
+                "turnover_day": ("yesterday" if turnover_data.get("yesterday") else "today") if total_value_cr is not None else None,
             },
             "segments": {
                 "all_nse_equities": {
@@ -1367,7 +1369,7 @@ class NSEBroadMarketFeed:
                     "adr": full_adr,
                 },
                 "nifty_500": {
-                    "name": "NIFTY 500 (96% Institutional Capital)",
+                    "name": "NIFTY 500",
                     "advances": int(nifty_500["advances"]) if nifty_500.get("advances") is not None else (n500_adv if (n500_adv is not None and n500_adv > 0) else None),
                     "declines": int(nifty_500["declines"]) if nifty_500.get("declines") is not None else (n500_dec if (n500_dec is not None and n500_dec > 0) else None),
                     "unchanged": int(nifty_500["unchanged"]) if nifty_500.get("unchanged") is not None else (n500_unc if (n500_unc is not None and n500_unc > 0) else None),
@@ -1377,7 +1379,7 @@ class NSEBroadMarketFeed:
                     "name": "NIFTY 50 (Benchmark Bluechips)",
                     "advances": int(nifty_50["advances"]) if nifty_50.get("advances") is not None else (n50_adv if (n50_adv is not None and n50_adv > 0) else None),
                     "declines": int(nifty_50["declines"]) if nifty_50.get("declines") is not None else (n50_dec if (n50_dec is not None and n50_dec > 0) else None),
-                    "unchanged": int(nifty_50.get("unchanged", 0)),
+                    "unchanged": int(nifty_50["unchanged"]) if nifty_50.get("unchanged") is not None else None,
                     "ltp": float(nifty_50.get("last") or parsed_spot) if (nifty_50.get("last") or parsed_spot) else None,
                 },
                 "nifty_midcap": {

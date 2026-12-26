@@ -272,6 +272,7 @@ class INDMoneyMarketFeed:
                 "weight": weight,
                 "live_price": live_price,
                 "day_vwap": day_vwap,
+                "vwap_is_estimate": not INDMoneyMarketFeed._vwap_cache.get(scrip_code),
                 "day_high": day_high,
                 "day_low": day_low,
                 "day_open": day_open,

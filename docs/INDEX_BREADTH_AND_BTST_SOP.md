@@ -32,13 +32,13 @@ The **FinPlus+ Market Trend & Intraday Trading Decision Engine** is the institut
 
 ### 2. Intraday Market Regime Classification Matrix
 
-The engine combines exchange-wide participation (**2,266 actively traded NSE equities**) with benchmark bluechip momentum (**NIFTY 50 & SENSEX 30** constituents):
+The engine combines exchange-wide participation (**all main-board NSE stocks**) with benchmark bluechip momentum (**NIFTY 50 & SENSEX 30** constituents):
 
-| Trend Regime | Broad Market ADR (2,266 Stocks) | Nifty WABI Score | Constituent % > VWAP | Heavyweights (5 Stocks) | Equities Action Directive | Options Action Directive |
+| Trend Regime | Broad Market ADR (all NSE stocks) | Nifty WABI Score | Constituent % > VWAP | Heavyweights (5 Stocks) | Equities Action Directive | Options Action Directive |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **STRONG UPTREND** | $\ge 1.50 : 1$ (Broad green) | $\ge +0.45$ | $\ge 65\%$ | $\ge 4/5$ Above VWAP | **BUY EQUITIES INTRADAY** (Aggressive Longs on Dips) | **CALL BUYING PERMITTED** (High directional impulse outpaces theta) |
 | **UPTREND** | $\ge 1.10 : 1$ | $\ge +0.20$ | $\ge 55\%$ | $\ge 3/5$ Above VWAP | **BUY SELECT EQUITIES** (Focus on high relative-strength leaders) | **SELECTIVE CALL BUYING** (Fast exits at intraday resistance) |
-| **CHOPPY / DIVERGENT** | $< 0.85 : 1$ or Declines dominate | Any (or divergent) | Split | Mixed | **AVOID FRESH BUYS** (False breakout trap risk >70%) | **DO NOT BUY OPTIONS TODAY** (Severe theta decay & sideways chop) |
+| **CHOPPY / DIVERGENT** | $< 0.85 : 1$ or Declines dominate | Any (or divergent) | Split | Mixed | **AVOID FRESH BUYS** | **DO NOT BUY OPTIONS TODAY** (Severe theta decay & sideways chop) |
 | **DOWNTREND** | $\le 0.85 : 1$ | $\le -0.20$ | $\le 45\%$ | $\le 2/5$ Above VWAP | **SELL ON RISE / SHORT** (Defensive cash, avoid long dip buys) | **SELECTIVE PUT BUYING** (Fast exits at key support) |
 | **STRONG DOWNTREND** | $\le 0.60 : 1$ (Broad red) | $\le -0.45$ | $\le 35\%$ | $0 - 1/5$ Above VWAP | **AGGRESSIVE SHORTING** (100% cash / short breakdowns) | **PUT BUYING PERMITTED** (Broad liquidation rapidly expands PE) |
 
@@ -47,14 +47,14 @@ The engine combines exchange-wide participation (**2,266 actively traded NSE equ
 ### 3. Quantitative Formulations
 
 #### 3.1. Weight-Adjusted Breadth Index (WABI)
-In a market-cap weighted index like NIFTY 50, equal-weighted breadth creates false signals. WABI solves this by weighting each constituent's VWAP sign by its official NSE index weight:
+In a market-cap weighted index like NIFTY 50, equal-weighted breadth creates false signals. WABI solves this by weighting each constituent's VWAP sign by the index weight saved in the app (not the current official one):
 
 $$\text{WABI} = \frac{\sum_{i=1}^{50} \left( w_i \times \text{sign}(P_i - \text{VWAP}_i) \right)}{\sum_{i=1}^{50} w_i}$$
 
 * $\text{WABI} \in [-1.0, +1.0]$
 
 #### 3.2. Broad Market Advance-Decline Ratio (ADR)
-Tracks all **2,266 actively traded NSE listed equities**:
+Tracks all **all main-board NSE stocks**:
 
 $$\text{ADR} = \frac{\text{Exchange Advances}}{\max(\text{Exchange Declines}, 1)}$$
 
@@ -104,7 +104,7 @@ flowchart TD
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  APP #1: MACRO & SECTOR REGIME (The "Air Traffic Control")      │
-│  - 2,266 NSE Exchange Gate (Macro Advance/Decline Sentiment)    │
+│  - All-NSE Exchange Gate (Macro Advance/Decline Sentiment)  │
 │  - Nifty 50 & Sensex 30 WABI (Heavyweight Capital Flow)         │
 │  - Verdict: [STRONG UPTREND | CHOPPY | DOWNTREND]               │
 └──────────────────────────────┬──────────────────────────────────┘
@@ -112,18 +112,18 @@ flowchart TD
                                ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  APP #2: 750-STOCK INTRADAY SCANNER (The "Strike Team")         │
-│  - Nifty 500 + Active F&O Equities (~92% of market turnover)    │
+│  - Nifty 500 + Active F&O Equities                               │
 │  - VWAP Breakouts, Volume Surges, Sector Rotation               │
 │  - Only takes trades ALIGNED with App #1's Regime               │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
 #### 7.1. Hierarchical Alpha Principles
-1. **The 70% False Breakout Filter:**
-   - Over 70% of intraday individual stock breakouts fail when the broader index is in a distribution or choppy regime.
+1. **Weak-market breakout filter:**
+   - Stock breakouts are avoided when the wider market has no clear direction (a rule of thumb; no failure rate has been measured).
    - App #2 queries App #1 (`GET /api/regime`). If the regime is `CHOPPY / DIVERGENT` or `AVOID FRESH BUYS`, App #2 automatically vetoes long breakout signals or throttles position sizes by 50%.
 2. **True Liquid Institutional Breadth Confirmation:**
-   - The 2,266 NSE broad market includes ~1,500 illiquid micro-caps. The 750-stock universe represents the true institutional liquidity pool (>92% of market turnover).
+   - The all-NSE count includes many small, thinly traded stocks. The 750-stock universe is the more liquid group.
    - App #2 shares an aggregate telemetry metric (e.g. `% of 750 stocks above intraday VWAP`) back to App #1 as a high-conviction market breadth multiplier.
 3. **Decoupled Architecture (Zero Rate Limits):**
    - App #1 does NOT scan 750 stocks directly via REST (which would consume 50 batch requests and trigger broker rate limits).
@@ -148,15 +148,15 @@ $$\text{VIX} = \text{Annualized 30-day Expected Volatility derived from Nifty Op
 #### 8.2. Index Options Put-Call Ratio (PCR)
 $$\text{PCR}_{\text{OI}} = \frac{\sum \text{Open Interest of all Index Put Options}}{\sum \text{Open Interest of all Index Call Options}}$$
 
-* **$\text{PCR} \ge 1.25$ (Bullish Floor):** Institutional Put writers dominate, providing strong dip support.
-* **$0.85 \le \text{PCR} < 1.25$ (Equilibrium):** Call and Put writers are evenly matched.
-* **$\text{PCR} < 0.85$ (Overhead Resistance):** Aggressive Call writing overhead creates a ceiling on rallies.
+* **$\text{PCR} \ge 1.25$ (Bullish Floor):** Clearly more open puts than calls. Often read as support.
+* **$0.85 \le \text{PCR} < 1.25$ (Equilibrium):** Open calls and puts are roughly balanced.
+* **$\text{PCR} < 0.85$ (Overhead Resistance):** More open calls than puts. Often read as resistance.
 
 #### 8.3. Nifty Futures Basis (Price vs Spot)
 $$\text{Basis} = \text{Nifty Near-Month Futures LTP} - \text{Nifty Spot LTP}$$
 
-* **Positive Basis (Premium):** Institutional market makers are willing to pay a premium to carry long risk.
-* **Negative Basis (Discount):** Indicates cautious hedging or institutional selling pressure.
+* **Positive Basis (Premium):** Futures trade above the spot price.
+* **Negative Basis (Discount):** Futures trade below the spot price.
 
 ---
 
