@@ -21,8 +21,8 @@ Features:
 D:\AI_APPS\finplus_index_breadth\
 ├── config/
 │   ├── .env (Vaulted INDmoney credentials)
-│   ├── nifty50_weights.json (Saved weights; not the current official list)
-│   ├── sensex30_weights.json (Saved weights; not the current official list)
+│   ├── nifty50_weights.json (NSE Indices weights, date inside)
+│   ├── sensex30_weights.json (BSE list; weights worked out from NSE free-float values, date inside)
 │   ├── nifty50_scrip_map.json (Mapped NSE security codes)
 │   └── sensex30_scrip_map.json (Mapped BSE security codes)
 ├── src/

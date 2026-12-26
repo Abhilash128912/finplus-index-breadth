@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-12-26 - official index lists
+### Fixed
+- The Nifty 50 and Sensex stock lists and weights were typed in on 8 November 2026 and were already out of date. Replaced with the current lists: Nifty from the NSE Indices November 2026 file, Sensex list from BSE Index Services. BSE publishes only the ten largest weights, so all 30 are worked out from NSE's free-float values (the ten published ones agree within 0.1).
+- The five large stocks in the score are now taken from the list itself: HDFC Bank, ICICI Bank, Reliance, Bharti Airtel and L&T (Infosys and ITC are no longer among them).
+### Added
+- `index_list` in the Nifty and Sensex figures of /api/breadth: date, source and age of the list. The page shows the date and says OLD STOCK LIST when the weights are more than 45 days old.
+
 ## [Unreleased] - 2026-12-26
 ### Added
 - "Last 10 Trading Days" row under the all-NSE counts: share of stocks rising over 10 days, the ratio, stronger or weaker than 5 trading days ago, and one bar per day. For information only; the trend score and signals are unchanged. Built from the counts this app already saves in the Journal, using the download it already makes at each restart (new address /api/breadth/ten-day, asked every 10 minutes). A trading day without a believable closing count shows NO DATA and is left out, never filled in; with fewer than 8 counted days the figure says NO DATA.
@@ -20,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Breadth velocity and up-volume thrust say NO DATA instead of using 50%. /api/breadth now also carries `breadth_velocity`. Unknown futures basis is no longer called DISCOUNT.
 - Day VWAP is marked as an estimate when no candles were available (`vwap_estimated_count`).
 - The 3:15 / 3:25 PM phone message now gives the same BTST answer as the page; it always said "cash" before, because it read a field that does not exist.
-- The trend score formula is unchanged. Known issue: the saved Nifty and Sensex stock lists and weights used by WABI are not the current official ones.
+- The trend score formula is unchanged.
 ### Fixed
 - `market_status` no longer says "Open" on weekends/holidays when NSE refuses the server.
 

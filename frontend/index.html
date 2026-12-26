@@ -457,7 +457,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       <div class="pt-4 border-t border-slate-800/80">
         <div class="flex justify-between items-center mb-2.5">
           <div class="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-            5 large stocks tracked
+            Five largest Nifty stocks
           </div>
           <span class="text-xs mono font-bold text-slate-400" id="hw-ratio-badge">NO DATA</span>
         </div>
@@ -465,7 +465,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           <div class="col-span-full text-slate-500">NO DATA</div>
         </div>
         <p class="text-[10px] text-slate-500 mt-3" id="nifty-vwap-note"></p>
-        <p class="text-[10px] text-slate-500 mt-1">WABI uses stock weights saved in the app. They do not match the current official index weights.</p>
+        <div id="nifty-list-note" class="mt-2 text-[11px] text-slate-400"></div>
       </div>
     </div>
 
@@ -507,6 +507,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
 
       <div class="pt-4 border-t border-slate-800/80 text-xs text-slate-400 leading-relaxed" id="divergence-warning-box">NO DATA</div>
       <p class="text-[10px] text-slate-500 mt-2" id="sensex-vwap-note"></p>
+      <div id="sensex-list-note" class="mt-2 text-[11px] text-slate-400"></div>
     </div>
 
   </section>
@@ -725,6 +726,18 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       none: { badge: 'bg-slate-800 border border-slate-700 text-slate-400', text: 'text-slate-400', card: 'border-slate-700 bg-slate-900/60' }
     };
     const tone = c => TONE[c] || TONE.none;
+
+    // Date and source of the stock list and weights; a warning when they are old
+    function showListNote(id, info) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const day = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'NO DATA';
+      const old = !info || info.is_old;
+      el.className = `mt-3 text-[11px] ${old ? 'text-amber-300 font-bold' : 'text-slate-400'}`;
+      el.textContent = !info ? 'Stock list date: NO DATA'
+        : `${old ? 'OLD STOCK LIST, needs an update. ' : ''}Stock list checked ${day(info.list_checked_on)}. Weights as of ${day(info.weights_as_of)}. Source: ${info.source || 'NO DATA'}.`;
+      el.title = (info && info.weights_note) || '';
+    }
 
     // ---- How old is the data? Counted from the server's own clock, so a wrong PC clock does not matter ----
     const OLD_AFTER_SECONDS = 120;
@@ -962,6 +975,8 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       indexSpot('nifty', spot, root.nifty_change_pct);
       indexSpot('sensex', sSpot, root.sensex_change_pct);
 
+      showListNote('nifty-list-note', nifty.index_list);
+      showListNote('sensex-list-note', sensex.index_list);
       const hw = Object.entries(nifty.heavyweights || {});
       document.getElementById('hw-pills-box').innerHTML = hw.length ? hw.map(([sym, status]) => {
         const above = status === 'ABOVE_VWAP';
