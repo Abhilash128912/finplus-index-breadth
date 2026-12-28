@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-12-28 - all 50 Nifty stocks priced again
+### Fixed
+- The Nifty card counted only 30 of the 50 stocks (Sensex 27 of 30). When the broker said "too many requests" on the third batch of quotes, the app paused broker quotes for 30 seconds at once, so the last 20 Nifty stocks were never priced. It now waits a second and asks again (twice at most), like the all-NSE count does, and spaces the batches a little more.
+
 ## [Unreleased] - 2026-12-26 - official index lists
 ### Fixed
 - The Nifty 50 and Sensex stock lists and weights were typed in on 8 November 2026 and were already out of date. Replaced with the current lists: Nifty from the NSE Indices November 2026 file, Sensex list from BSE Index Services. BSE publishes only the ten largest weights, so all 30 are worked out from NSE's free-float values (the ten published ones agree within 0.1).
