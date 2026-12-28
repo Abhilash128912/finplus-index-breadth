@@ -25,6 +25,22 @@ logger = get_finplus_logger("IndexBTSTEngine")
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 
+# Weekly expiry day: Nifty Tuesday (NSE), Sensex Thursday (BSE). On a holiday it is the trading day before.
+EXPIRY_WEEKDAY = {"NIFTY": 1, "SENSEX": 3}
+
+
+def next_expiry(index: str, trade_date: datetime.date) -> datetime.date:
+    """First weekly expiry after trade_date. Never the same day: this is an overnight trade."""
+    nominal = trade_date + datetime.timedelta(days=(EXPIRY_WEEKDAY[index] - trade_date.weekday()) % 7)
+    while True:
+        expiry = nominal
+        while not is_trading_day(expiry):
+            expiry -= datetime.timedelta(days=1)
+        if expiry > trade_date:
+            return expiry
+        nominal += datetime.timedelta(days=7)
+
+
 def compute_atm_option(
     spot: float,
     index_name: str,
@@ -33,14 +49,11 @@ def compute_atm_option(
     """
     Calculates the exact ATM Call Option contract for Nifty (step 50) and Sensex (step 100).
     """
-    trade_date = trade_date or datetime.date.today()
+    trade_date = trade_date or datetime.datetime.now(tz=IST).date()
 
     if "NIFTY" in index_name.upper():
         step = 50.0
-        days_ahead = (3 - trade_date.weekday()) % 7
-        if days_ahead == 0 and datetime.datetime.now().hour >= 15:
-            days_ahead = 7
-        expiry_date = trade_date + datetime.timedelta(days=days_ahead)
+        expiry_date = next_expiry("NIFTY", trade_date)
         expiry_str = expiry_date.strftime("%d-%b-%Y").upper()
 
         atm_strike = int(round(spot / step) * step)
@@ -60,10 +73,7 @@ def compute_atm_option(
         }
     else:  # SENSEX
         step = 100.0
-        days_ahead = (4 - trade_date.weekday()) % 7
-        if days_ahead == 0 and datetime.datetime.now().hour >= 15:
-            days_ahead = 7
-        expiry_date = trade_date + datetime.timedelta(days=days_ahead)
+        expiry_date = next_expiry("SENSEX", trade_date)
         expiry_str = expiry_date.strftime("%d-%b-%Y").upper()
 
         atm_strike = int(round(spot / step) * step)

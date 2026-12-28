@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-12-28 - expiry days
+### Fixed
+- The suggested option contract used the old expiry days (Nifty Thursday, Sensex Friday). It now uses Tuesday for Nifty and Thursday for Sensex, the trading day before when that is a holiday, and never a contract that expires the same day.
+
 ## [Unreleased] - 2026-12-28 - NSE holidays
 ### Fixed
 - NSE holidays (2026 and 2027 list, `finplus_core/utils/market_calendar.py`) count as closed days. Before, only weekends did, so a holiday was shown as an open market.
