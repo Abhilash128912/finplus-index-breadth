@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from finplus_core.utils.logger import get_finplus_logger
+from finplus_core.utils.market_calendar import is_trading_day
 
 # Data older than this is "stale". A 5-second poll can take 15-20 s when NSE or the broker is slow,
 # so 15 s made the screen flip to UNKNOWN on every slow cycle.
@@ -299,7 +300,7 @@ class MarketRegimeStateManager:
 
         now_ts = now_dt.timestamp()
         today_str = now_dt.strftime("%Y-%m-%d")
-        is_weekday = (now_dt.weekday() < 5)
+        is_weekday = is_trading_day(now_dt)
         h = now_dt.hour
         m = now_dt.minute
 
@@ -561,7 +562,7 @@ class MarketRegimeEngine:
         # Market Hours check (09:15 - 15:30 IST Mon-Fri)
         hour = now.hour
         minute = now.minute
-        is_weekday = now.weekday() < 5
+        is_weekday = is_trading_day(now)
         if broad_market and "is_market_open" in broad_market:
             is_market_open = bool(broad_market["is_market_open"])
         else:
@@ -1089,7 +1090,7 @@ class MarketRegimeEngine:
         # -------------------------------------------------------------
         hour = now.hour
         minute = now.minute
-        is_weekday = now.weekday() < 5
+        is_weekday = is_trading_day(now)
         is_btst_window = (is_weekday and hour == 15 and 10 <= minute <= 30)
 
         if is_btst_window:

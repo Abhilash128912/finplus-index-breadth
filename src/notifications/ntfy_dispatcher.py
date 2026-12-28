@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional
 import requests
 
 from finplus_core.utils.logger import get_finplus_logger
+from finplus_core.utils.market_calendar import is_trading_day
 
 logger = get_finplus_logger("NTFYDispatcher")
 
@@ -158,8 +159,8 @@ class NTFYDispatcher:
         now_str = now_dt.strftime("%H:%M IST")
 
         # Market-Hours Gate: Suppress regime flip alerts outside NSE live trading (Mon-Fri 09:15 - 15:30 IST)
-        if now_dt.weekday() >= 5: # Saturday / Sunday
-            logger.info("Regime flip alert suppressed: weekend (%s)", now_dt.strftime("%A"))
+        if not is_trading_day(now_dt):  # weekend or NSE holiday
+            logger.info("Regime flip alert suppressed: market closed today (%s)", now_dt.strftime("%A"))
             return False
         h = now_dt.hour
         m = now_dt.minute

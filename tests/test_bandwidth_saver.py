@@ -44,7 +44,7 @@ def test_refresh_only_on_weekdays_0845_to_1545():
 def test_loop_stops_at_night_keeps_last_figures_and_resumes(monkeypatch):
     import asyncio
     from src.scheduler import market_scheduler as S
-    clock = [_at(24, 15, 44, 50)]
+    clock = [_at(23, 15, 44, 50)]
     refreshed = []
 
     class Clock(datetime.datetime):
@@ -62,16 +62,16 @@ def test_loop_stops_at_night_keeps_last_figures_and_resumes(monkeypatch):
 
     async def sleep(seconds):
         clock[0] += datetime.timedelta(seconds=seconds)
-        if clock[0] > _at(25, 8, 45, 12):
+        if clock[0] > _at(24, 8, 45, 12):
             m.stop()
 
     monkeypatch.setattr(S.datetime, "datetime", Clock)
     monkeypatch.setattr(S.asyncio, "sleep", sleep)
     monkeypatch.setattr(m, "refresh_breadth", refresh)
     asyncio.run(m.run_loop())
-    night = [t for t in refreshed if _at(24, 15, 45, 1) < t < _at(25, 8, 45)]
-    assert refreshed[0] == _at(24, 15, 44, 50) and night == []
-    assert _at(25, 8, 45) in refreshed                  # starts again exactly at 08:45
+    night = [t for t in refreshed if _at(23, 15, 45, 1) < t < _at(24, 8, 45)]
+    assert refreshed[0] == _at(23, 15, 44, 50) and night == []
+    assert _at(24, 8, 45) in refreshed                  # starts again exactly at 08:45
     assert m.latest_broad_market["nifty_spot"] == 25000.0
 
 

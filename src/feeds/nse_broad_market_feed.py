@@ -23,6 +23,7 @@ import requests
 
 from finplus_core.utils.logger import get_finplus_logger
 from .indmoney_market_feed import broker_get
+from finplus_core.utils.market_calendar import is_trading_day
 
 # Data older than this is "stale". A 5-second poll can take 15-20 s when NSE or the broker is slow,
 # so 15 s made the screen flip to UNKNOWN on every slow cycle.
@@ -98,7 +99,7 @@ class QuoteResult(tuple):
 def is_regular_nse_market_open(now_dt: Optional[datetime.datetime] = None) -> bool:
     """Checks whether IST time is within regular NSE Equity Hours (09:15 - 15:30 IST, Mon-Fri)."""
     now = now_dt or datetime.datetime.now(tz=IST)
-    if now.weekday() >= 5:
+    if not is_trading_day(now):
         return False
     h = now.hour
     m = now.minute
@@ -110,7 +111,7 @@ def indmoney_breadth_allowed(now_dt: Optional[datetime.datetime] = None) -> bool
     weekdays (prices then are pre-open bids). Before 09:00, after 15:30, on weekends and on exchange holidays
     the broker quotes give the last session's count, so the page shows it instead of an empty panel."""
     now = now_dt or datetime.datetime.now(tz=IST)
-    if now.weekday() >= 5:
+    if not is_trading_day(now):
         return True
     return not (datetime.time(9, 0) <= now.time() < datetime.time(9, 15))
 

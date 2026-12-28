@@ -22,6 +22,7 @@ import requests
 
 from finplus_core.auth import INDMoneyAuthClient
 from finplus_core.utils.logger import get_finplus_logger
+from finplus_core.utils.market_calendar import is_trading_day
 
 logger = get_finplus_logger("INDMoneyMarketFeed")
 
@@ -158,7 +159,7 @@ class INDMoneyMarketFeed:
     def _candles_possible(now: Optional[datetime.datetime] = None) -> bool:
         """Today's candles exist only on weekdays from 09:16 IST; asking earlier just burns the broker's limit."""
         now = now or datetime.datetime.now(tz=IST)
-        return now.weekday() < 5 and now.time() >= datetime.time(9, 16)
+        return is_trading_day(now) and now.time() >= datetime.time(9, 16)
 
     def refresh_vwaps(self, scrips: List[str]) -> None:
         """Real day VWAP per stock from today's 5-minute broker candles: sum(typical x volume) / sum(volume).

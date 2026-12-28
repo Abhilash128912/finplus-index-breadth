@@ -27,6 +27,7 @@ from finplus_index_breadth.analytics.vwap_breadth_engine import VWAPBreadthEngin
 from finplus_index_breadth.feeds.indmoney_market_feed import INDMoneyMarketFeed
 from finplus_index_breadth.feeds.nse_broad_market_feed import NSEBroadMarketFeed
 from finplus_index_breadth.notifications.ntfy_dispatcher import NTFYDispatcher
+from finplus_core.utils.market_calendar import is_trading_day
 
 # Data older than this is "stale". A 5-second poll can take 15-20 s when NSE or the broker is slow,
 # so 15 s made the screen flip to UNKNOWN on every slow cycle.
@@ -45,7 +46,7 @@ IDLE_CHECK_SECONDS = 60.0
 
 
 def refresh_due(now: datetime.datetime, uptime: float) -> bool:
-    return uptime < WARM_UP_SECONDS or (now.weekday() < 5 and ACTIVE_FROM <= now.time() <= ACTIVE_TO)
+    return uptime < WARM_UP_SECONDS or (is_trading_day(now) and ACTIVE_FROM <= now.time() <= ACTIVE_TO)
 
 
 def idle_seconds(now: datetime.datetime) -> float:
@@ -243,7 +244,7 @@ class MarketScheduler:
                 now = datetime.datetime.now(tz=IST)
                 hour = now.hour
                 minute = now.minute
-                is_weekday = (now.weekday() < 5)
+                is_weekday = is_trading_day(now)
                 # Official NSE Equity Trading Hours: Mon-Fri 09:15 to 15:30 IST
                 is_nse_market_open = is_weekday and (
                     (hour == 9 and minute >= 15) or

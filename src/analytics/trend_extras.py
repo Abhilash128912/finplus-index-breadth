@@ -22,6 +22,7 @@ from typing import Any, Deque, Dict, List, Optional, Tuple
 import requests
 
 from finplus_core.utils.logger import get_finplus_logger
+from finplus_core.utils.market_calendar import is_trading_day
 
 logger = get_finplus_logger("TrendExtras")
 IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
@@ -189,7 +190,7 @@ class BreadthMomentum:
         now = now or time.time()
         t = datetime.datetime.fromtimestamp(now, IST)
         # Only trading-session samples (from 09:20, after the opening auction settles), never pre-open
-        if t.weekday() >= 5 or (t.hour, t.minute) < (9, 20) or (t.hour, t.minute) > (15, 30):
+        if not is_trading_day(t) or (t.hour, t.minute) < (9, 20) or (t.hour, t.minute) > (15, 30):
             return
         if self._hist and now - self._hist[-1][0] < 55:
             return  # one sample a minute is enough

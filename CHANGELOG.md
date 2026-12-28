@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-12-28 - NSE holidays
+### Fixed
+- NSE holidays (2026 and 2027 list, `finplus_core/utils/market_calendar.py`) count as closed days. Before, only weekends did, so a holiday was shown as an open market.
+
 ## [Unreleased] - 2026-12-28 - all 50 Nifty stocks priced again
 ### Fixed
 - The Nifty card counted only 30 of the 50 stocks (Sensex 27 of 30). When the broker said "too many requests" on the third batch of quotes, the app paused broker quotes for 30 seconds at once, so the last 20 Nifty stocks were never priced. It now waits a second and asks again (twice at most), like the all-NSE count does, and spaces the batches a little more.

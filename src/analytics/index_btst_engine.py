@@ -18,6 +18,7 @@ import datetime
 from typing import Any, Dict, List, Optional
 
 from finplus_core.utils.logger import get_finplus_logger
+from finplus_core.utils.market_calendar import is_trading_day
 
 logger = get_finplus_logger("IndexBTSTEngine")
 
@@ -107,7 +108,7 @@ class IndexBTSTEngine:
         hour = now.hour
         minute = now.minute
 
-        is_weekday = now.weekday() < 5
+        is_weekday = is_trading_day(now)
         is_in_window = (is_weekday and hour == 15 and 10 <= minute <= 30) or force_evaluation
 
         nifty_wabi = nifty_breadth.get("wabi_score", 0.0)
