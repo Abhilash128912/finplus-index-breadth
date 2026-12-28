@@ -55,6 +55,7 @@ class INDMoneyMarketFeed:
     CACHE_TTL_SECONDS = 30.0
     MAX_QUOTE_AGE_SECONDS = 180.0      # a last good quote may bridge a short broker refusal, never longer
     RATE_LIMIT_COOLDOWN_SECONDS = 30.0  # after HTTP 429 (too many requests)
+    RATE_LIMIT_RETRIES = 2              # quick re-asks after a 429 before the cooldown starts
 
     def __init__(
         self,
@@ -116,6 +117,15 @@ class INDMoneyMarketFeed:
                     logger.warning("Token refresh on HTTP %s failed (%s). Setting 120s cooldown.", resp.status_code, ref_err)
                     self._broker_cooldown_until = now + 120.0
                     return {}
+
+            # The broker allows 5 quote requests a second for the whole app, and the all-NSE count spends most
+            # of that just before this. A "too many" (429) here usually clears in a second: wait and ask again
+            # (twice at most) before pausing. Pausing at once dropped the last 20 Nifty stocks every cycle.
+            for _ in range(self.RATE_LIMIT_RETRIES):
+                if resp.status_code != 429:
+                    break
+                time.sleep(1.2)
+                resp = broker_get(url, headers=headers, timeout=3.0)
 
             if resp.status_code == 200:
                 payload = resp.json()
@@ -223,7 +233,7 @@ class INDMoneyMarketFeed:
                     self._quote_ts[code] = got_at
             # Polite pacing between chunks to prevent burst rate limiting
             if i + self.BATCH_CHUNK_SIZE < len(needed_scrips):
-                time.sleep(0.15)
+                time.sleep(0.25)  # at most 4 requests a second (the broker allows 5 for the whole app)
 
         # Too old to trust: leave the stock out instead of showing a frozen price
         for code in all_scrips:

@@ -67,3 +67,33 @@ def test_scorecard_is_refilled_from_the_journal(monkeypatch, tmp_path):
     assert log.restore_from_journal() == 0   # no duplicates
     up = log.scorecard()["by_regime"][0]
     assert up["regime"] == "UPTREND" and up["right_pct"] == 100.0
+
+
+def test_a_brief_too_many_requests_does_not_drop_the_rest_of_the_nifty(monkeypatch):
+    """A 429 on the 3rd chunk used to start a 30 s pause at once, so the last 20 Nifty stocks were never priced."""
+    feed, clock = _feed(monkeypatch)
+
+    class Auth:
+        def get_auth_headers(self):
+            return {}
+
+    feed.auth_client = Auth()
+    calls = []
+
+    class R:
+        def __init__(self, code, codes):
+            self.status_code, self._codes = code, codes
+
+        def json(self):
+            return {"data": {c: _q(101.0) for c in self._codes}}
+
+    def fake_get(url, **k):
+        codes = url.split("scrip-codes=")[1].split(",")
+        calls.append(codes[0])
+        # third request of the cycle is refused once ("too many requests"), then allowed
+        return R(429 if len(calls) == 3 else 200, codes)
+
+    monkeypatch.setattr(F, "broker_get", fake_get)
+    rows = feed.fetch_index_quotes("NIFTY")
+    assert len(rows) == 50
+    assert len(feed.fetch_index_quotes("SENSEX")) == 30
