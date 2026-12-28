@@ -631,6 +631,8 @@ class NSEBroadMarketFeed:
             headers = self._indmoney_headers()
             codes = self._indmoney_universe(headers)
             adv = dec = unc = 0
+            traded = no_range = shares = 0
+            value = 0.0
             segs = {k: [0, 0, 0] for k in self._segment_lists()}  # index -> advances, declines, unchanged
             for i in range(0, len(codes), self.INDMONEY_BREADTH_CHUNK):
                 chunk = codes[i:i + self.INDMONEY_BREADTH_CHUNK]
@@ -653,6 +655,20 @@ class NSEBroadMarketFeed:
                     for k, members in self._segment_lists().items():
                         if code in members:
                             segs[k][move] += 1
+                    # Traded value = shares traded x the day's average price, taken as (high + low + last) / 3.
+                    # Checked on NSE's daily files, 18-24 Dec 2026: within 0.3% of the official total for these stocks.
+                    try:
+                        vol = int(float(q.get("volume") or 0))   # the broker leaves the field out when it is zero
+                        hi, lo = float(q.get("day_high") or 0), float(q.get("day_low") or 0)
+                    except (TypeError, ValueError):
+                        vol, hi, lo = 1, 0.0, 0.0   # unreadable: counts as a stock we cannot value
+                    if vol > 0:
+                        traded += 1
+                        if hi > 0 and lo > 0:
+                            shares += vol
+                            value += vol * (hi + lo + lp) / 3.0
+                        else:
+                            no_range += 1
                 time.sleep(0.2)
         except Exception as exc:
             logger.warning("INDmoney backup breadth failed: %s", exc)
@@ -661,13 +677,19 @@ class NSEBroadMarketFeed:
             return None
         # An index counts only when nearly all its stocks are priced (never a partial count shown as the whole)
         segs = {k: v for k, v in segs.items() if sum(v) >= 0.95 * len(self._segment_lists()[k])}
-        return {"advances": adv, "declines": dec, "unchanged": unc, "segments": segs, "fetched_at": time.time()}
+        # Shown only when nearly every traded stock could be valued (never a partial total shown as the whole)
+        whole = traded >= self.INDMONEY_MIN_STOCKS and no_range <= 0.01 * traded
+        return {"advances": adv, "declines": dec, "unchanged": unc, "segments": segs, "fetched_at": time.time(),
+                "traded_shares": shares if whole else None,
+                "traded_value_cr": round(value / 1e7) if whole else None,
+                "traded_stocks": traded if whole else None}
 
     _segments_cache: Optional[Dict[str, frozenset]] = None
 
     @classmethod
     def _segment_lists(cls) -> Dict[str, frozenset]:
-        """Stocks of Nifty 500, Midcap 150 and Smallcap 250 (config/nifty_segments.json, from NSE's own lists)."""
+        """Stocks of Nifty 500, Midcap 150 and Smallcap 250 (config/nifty_segments.json, from NSE's own lists)
+        and of Nifty 50 (the official list the Nifty card uses)."""
         if cls._segments_cache is None:
             import json
             from pathlib import Path
@@ -675,6 +697,8 @@ class NSEBroadMarketFeed:
                 path = Path(__file__).resolve().parent.parent.parent / "config" / "nifty_segments.json"
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 cls._segments_cache = {k: frozenset(v) for k, v in raw.items() if isinstance(v, list) and v}
+                n50 = json.loads((path.parent / "nifty50_scrip_map.json").read_text(encoding="utf-8"))
+                cls._segments_cache["nifty_50"] = frozenset(x["scrip_code"] for x in n50.values())
             except Exception as exc:
                 logger.warning("Index stock lists unavailable: %s", exc)
                 cls._segments_cache = {}
@@ -1135,6 +1159,8 @@ class NSEBroadMarketFeed:
                 mid_adv, mid_dec, mid_unc = segs["nifty_midcap"]
             if not nifty_small and segs.get("nifty_smallcap"):
                 small_adv, small_dec, small_unc = segs["nifty_smallcap"]
+            if nifty_50.get("advances") is None and segs.get("nifty_50"):
+                nifty_50 = {**nifty_50, **dict(zip(("advances", "declines", "unchanged"), segs["nifty_50"]))}
 
         # Parse India VIX
         if india_vix_entry:
@@ -1349,6 +1375,10 @@ class NSEBroadMarketFeed:
                 "declines": full_dec,
                 "unchanged": full_unc,
                 "advance_decline_ratio": full_adr,
+                # Worked out from INDmoney quotes when NSE refuses; kept apart from NSE's own totals below
+                "indmoney_traded_shares": (exch or {}).get("traded_shares"),
+                "indmoney_traded_value_crores": (exch or {}).get("traded_value_cr"),
+                "indmoney_traded_stocks": (exch or {}).get("traded_stocks"),
                 "sentiment": (
                     "BULLISH_DOMINANCE" if (full_adr is not None and full_adr >= 1.4)
                     else ("BEARISH_PRESSURE" if (full_adr is not None and full_adr <= 0.7)

@@ -279,7 +279,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
           <p class="text-xs text-slate-400 mt-0.5">Advances vs declines across all ~2,900 main-board NSE equities (NSE live analysis, ETFs excluded)</p>
         </div>
         <div class="text-left md:text-right mono text-xs">
-          <div class="text-slate-400">Total Exchange Turnover: <b id="total-turnover" class="text-white">NO DATA</b></div>
+          <div class="text-slate-400"><span id="turnover-label">Total Exchange Turnover</span>: <b id="total-turnover" class="text-white">NO DATA</b></div>
           <div class="text-slate-500">Volume: <span id="total-volume">NO DATA</span></div>
         </div>
       </div>
@@ -925,6 +925,20 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
 
       if (bm.total_market_turnover_crores) {
         document.getElementById('total-turnover').textContent = `₹${bm.total_market_turnover_crores.toLocaleString('en-IN')} Cr`;
+      }
+      // NSE's own total is missing: show the one worked out from INDmoney quotes, and say so
+      const viaBroker = !bm.total_market_turnover_crores && bm.indmoney_traded_value_crores;
+      const tLabel = document.getElementById('turnover-label'), tVol = document.getElementById('total-volume');
+      if (tLabel) {
+        tLabel.textContent = viaBroker ? 'Traded value, latest session (worked out from INDmoney)' : 'Total Exchange Turnover';
+        tLabel.title = viaBroker ? `Shares traded x the day's average price, ${fmtN(bm.indmoney_traded_stocks)} main-board stocks, ETFs left out. Not NSE's official figure.` : '';
+      }
+      if (viaBroker) {
+        document.getElementById('total-turnover').textContent = `about ₹${fmtN(bm.indmoney_traded_value_crores)} Cr`;
+        if (tVol) tVol.textContent = `${fmtN(bm.indmoney_traded_shares)} shares`;
+      } else if (!bm.total_market_turnover_crores) {
+        document.getElementById('total-turnover').textContent = 'NO DATA';
+        if (tVol) tVol.textContent = 'NO DATA';
       }
 
       const sentBadge = document.getElementById('broad-sentiment-badge');

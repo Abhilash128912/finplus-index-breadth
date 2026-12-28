@@ -179,7 +179,7 @@ def test_index_segment_counts_need_nearly_all_stocks(monkeypatch):
 def test_segment_list_file_is_complete():
     NSEBroadMarketFeed._segments_cache = None
     lists = NSEBroadMarketFeed._segment_lists()
-    assert {k: len(v) for k, v in lists.items()} == {"nifty_500": 500, "nifty_midcap": 150, "nifty_smallcap": 250}
+    assert {k: len(v) for k, v in lists.items()} == {"nifty_500": 500, "nifty_midcap": 150, "nifty_smallcap": 250, "nifty_50": 50}
     assert lists["nifty_midcap"] <= lists["nifty_500"] and lists["nifty_smallcap"] <= lists["nifty_500"]
 
 
