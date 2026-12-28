@@ -714,6 +714,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       el.title = (info && info.weights_note) || '';
     }
 
+    let marketHoliday = '';
     function updateUI(data) {
       if (!data) return;
       latestData = data;
@@ -722,6 +723,7 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
       document.getElementById('trend-time').textContent = timeStr + ' IST';
 
       // Dynamic Institutional Exchange Status Pill
+      if (typeof data.market_holiday === 'string') marketHoliday = data.market_holiday;   // socket updates leave it out
       const statusPill = document.getElementById('market-status-pill');
       const now = new Date();
       // Calculate IST hours and minutes
@@ -733,6 +735,9 @@ body:has(#chart) #quick button.sel{outline-color:#D9A441!important}
 
       if (istDay === 0 || istDay === 6) {
         statusPill.textContent = 'NSE/BSE: CLOSED (WEEKEND)';
+        statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-400 font-mono';
+      } else if (marketHoliday) {
+        statusPill.textContent = `NSE/BSE: CLOSED TODAY (${marketHoliday}) • FIGURES FROM LAST SESSION`;
         statusPill.className = 'text-xs px-2.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-400 font-mono';
       } else if (istHours === 15 && istMinutes >= 10 && istMinutes <= 30) {
         statusPill.textContent = '🔥 NSE/BSE: BTST POWER WINDOW (3:10 - 3:30 PM)';

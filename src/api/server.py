@@ -185,6 +185,12 @@ async def get_regime_debug() -> Dict[str, Any]:
     return scheduler.get_regime_debug_info()
 
 
+def _today_holiday() -> str:
+    """The name of today's NSE holiday, "" on other days."""
+    from finplus_core.utils.market_calendar import NSE_HOLIDAYS
+    return NSE_HOLIDAYS.get(datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d"), "")
+
+
 @app.get("/api/breadth")
 async def get_breadth_data() -> Dict[str, Any]:
     """Returns the most recent exchange-wide, Nifty 50, Sensex 30, and market regime snapshot."""
@@ -223,6 +229,7 @@ async def get_breadth_data() -> Dict[str, Any]:
     return {
         "timestamp": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).isoformat(),
         "broad_market": bm,
+        "market_holiday": _today_holiday(),   # asked at every call: on a holiday the figures are not refreshed
         "nifty": nifty,
         "sensex": sensex,
         "market_regime": regime,
@@ -309,6 +316,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     initial_data = {
         "timestamp": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).isoformat(),
         "broad_market": scheduler.latest_broad_market,
+        "market_holiday": _today_holiday(),
         "nifty": scheduler.latest_nifty_breadth,
         "sensex": scheduler.latest_sensex_breadth,
         "market_regime": scheduler.latest_regime_result,
