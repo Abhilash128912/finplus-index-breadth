@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-12-30 - card look
+### Changed
+- New card look, shared by all the apps: black page, charcoal cards, brass buttons, green cards for gains and red for losses, with an arrow so colour is not the only sign. Looks only: no figure, rule, link or page changed. The trend headline is now white; it used to be red even in an uptrend.
+
 ## [Unreleased] - 2026-12-28 - expiry days
 ### Fixed
 - The suggested option contract used the old expiry days (Nifty Thursday, Sensex Friday). It now uses Tuesday for Nifty and Thursday for Sensex, the trading day before when that is a holiday, and never a contract that expires the same day.
