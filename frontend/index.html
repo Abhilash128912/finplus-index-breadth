@@ -668,20 +668,31 @@ header button,#run{min-height:40px}
       scannerLink.innerHTML = isCloud ? '<span>🎯 Scanner Cockpit (Cloud) ↗</span>' : '<span>🎯 Scanner Cockpit (:8001) ↗</span>';
     }
 
-    let liveWs = null, wsPaused = false;
+    let liveWs = null, wsPaused = false, wsRetry = null, wsLostNote = null;
+    // Redraw a block only when its content changed: no flicker on every update
+    function setHtml(el, html) {
+      if (el.__html === html) return;
+      el.__html = html;
+      el.innerHTML = html;
+    }
     function initWebSocket() {
-      if (wsPaused) return;
+      clearTimeout(wsRetry);
+      if (wsPaused || (liveWs && liveWs.readyState <= 1)) return;   // one live connection at a time
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsUrl = `${protocol}//${window.location.host}/ws/live`;
       const ws = new WebSocket(wsUrl);
       liveWs = ws;
 
+      // An old connection that finishes closing late must not touch the new one (quick tab switch)
       ws.onopen = () => {
+        if (ws !== liveWs) return;
+        clearTimeout(wsLostNote); wsLostNote = null;
         document.getElementById('ws-status').textContent = 'GATEWAY: ONLINE (INDSTOCKS AUTHENTICATED)';
         document.getElementById('ws-indicator').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
       };
 
       ws.onmessage = (event) => {
+        if (ws !== liveWs) return;
         try {
           const data = JSON.parse(event.data);
           updateUI(data);
@@ -691,10 +702,15 @@ header button,#run{min-height:40px}
       };
 
       ws.onclose = () => {
+        if (ws !== liveWs) return;
+        liveWs = null;
         if (wsPaused) return;   // closed on purpose while the tab is hidden
-        document.getElementById('ws-status').textContent = 'GATEWAY: RECONNECTING...';
-        document.getElementById('ws-indicator').className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
-        setTimeout(initWebSocket, 3000);
+        // Prices keep coming by the 3-second refresh meanwhile, so say so only when it stays down over 6 s
+        if (!wsLostNote) wsLostNote = setTimeout(() => {
+          document.getElementById('ws-status').textContent = 'GATEWAY: RECONNECTING...';
+          document.getElementById('ws-indicator').className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+        }, 6000);
+        wsRetry = setTimeout(initWebSocket, 1500);
       };
 
       ws.onerror = () => ws.close();
@@ -723,7 +739,12 @@ header button,#run{min-height:40px}
     // Hidden tab (no floater): close the live socket; visible again: reconnect and refresh at once
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        if (!pipOpen() && liveWs) { wsPaused = true; try { liveWs.close(); } catch (e) {} }
+        if (!pipOpen()) {
+          const old = liveWs;
+          wsPaused = true; liveWs = null;
+          clearTimeout(wsRetry); clearTimeout(wsLostNote); wsLostNote = null;
+          if (old) { try { old.close(); } catch (e) {} }
+        }
       } else {
         __lastPoll = {};
         if (wsPaused) { wsPaused = false; initWebSocket(); }
@@ -887,7 +908,7 @@ header button,#run{min-height:40px}
           secHtml += '<span class="text-slate-500 font-semibold uppercase text-[10px] ml-2 mr-1">More:</span>';
           secRot.more_sectors.forEach(s => { secHtml += secChip(s, true); });
         }
-        secStrip.innerHTML = secHtml;
+        setHtml(secStrip, secHtml);
       }
 
       // Equities Directive
@@ -1210,17 +1231,18 @@ header button,#run{min-height:40px}
       // Heavyweights
       const hwPills = document.getElementById('hw-pills-box');
       if (hwPills) {
-        hwPills.innerHTML = '';
+        let hwHtml = '';
         const hwMap = nifty.heavyweights || {};
         for (const [sym, status] of Object.entries(hwMap)) {
           const isAbove = status === 'ABOVE_VWAP';
-          hwPills.innerHTML += `
+          hwHtml += `
             <div class="p-2 rounded-lg border ${isAbove ? 'bg-emerald-950/40 border-emerald-600/40 text-emerald-300' : 'bg-rose-950/40 border-rose-600/40 text-rose-300'}">
               <div class="font-bold text-[11px]">${sym}</div>
               <div class="text-[9px] mt-0.5">${isAbove ? '▲ > VWAP' : '▼ < VWAP'}</div>
             </div>
           `;
         }
+        setHtml(hwPills, hwHtml);
       }
       showListNote('nifty-list-note', nifty.index_list);
       showListNote('sensex-list-note', (data.sensex || {}).index_list);
@@ -1284,11 +1306,11 @@ header button,#run{min-height:40px}
         const bDec = bm.declines || 0;
         const bAdr = bm.advance_decline_ratio || 1.0;
         if (regime.trend?.is_divergence) {
-          divBox.innerHTML = `⚠️ <b class="text-amber-300">Divergence Warning:</b> Bluechips are propped up, but across the wider exchange <b>${bDec}</b> stocks are declining vs <b>${bAdv}</b> advancing (ADR: ${bAdr}:1). High risk of bull trap.`;
+          setHtml(divBox, `⚠️ <b class="text-amber-300">Divergence Warning:</b> Bluechips are propped up, but across the wider exchange <b>${bDec}</b> stocks are declining vs <b>${bAdv}</b> advancing (ADR: ${bAdr}:1). High risk of bull trap.`);
         } else if (regime.trend?.code?.includes("DOWNTREND")) {
-          divBox.innerHTML = `📉 <b class="text-rose-400">Trend Alignment:</b> Broad market and benchmark constituents are aligned in distribution. Declines (${bDec}) dominate advances (${bAdv}). Honor defensive stops.`;
+          setHtml(divBox, `📉 <b class="text-rose-400">Trend Alignment:</b> Broad market and benchmark constituents are aligned in distribution. Declines (${bDec}) dominate advances (${bAdv}). Honor defensive stops.`);
         } else {
-          divBox.innerHTML = `ℹ️ <b>Market Synchronicity:</b> Advances: <b>${bAdv}</b> | Declines: <b>${bDec}</b> (ADR: <b>${bAdr}:1</b>). Market breadth confirms current regime.`;
+          setHtml(divBox, `ℹ️ <b>Market Synchronicity:</b> Advances: <b>${bAdv}</b> | Declines: <b>${bDec}</b> (ADR: <b>${bAdr}:1</b>). Market breadth confirms current regime.`);
         }
       }
 
@@ -1376,12 +1398,12 @@ header button,#run{min-height:40px}
       }
 
       // Render Gates
-      gatesList.innerHTML = '';
+      let gatesHtml = '';
       const passed = btst.passed_gates || [];
       const failed = btst.reasons || [];
 
       passed.forEach(g => {
-        gatesList.innerHTML += `
+        gatesHtml += `
           <div class="flex items-start gap-2 p-2 rounded bg-emerald-950/30 border border-emerald-900/40 text-emerald-300">
             <span class="text-emerald-400 font-bold">✓</span>
             <span>${g}</span>
@@ -1390,13 +1412,14 @@ header button,#run{min-height:40px}
       });
 
       failed.forEach(g => {
-        gatesList.innerHTML += `
+        gatesHtml += `
           <div class="flex items-start gap-2 p-2.5 rounded bg-rose-950/60 border border-rose-600/50 text-rose-200">
             <span class="text-rose-400 font-black text-sm">🛑 VETO:</span>
             <span class="font-semibold">${g}</span>
           </div>
         `;
       });
+      setHtml(gatesList, gatesHtml);
     }
 
     async function triggerCustomAlert() {
