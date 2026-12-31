@@ -916,6 +916,7 @@ class NSEBroadMarketFeed:
             ce_oi = pe_oi = 0.0
             change = {"CE": 0.0, "PE": 0.0}
             priced, oi_with_change = 0, 0.0
+            contracts, oi_with_lot = 0.0, 0.0
             for i in range(0, len(legs), self.INDMONEY_BREADTH_CHUNK):
                 chunk = legs[i:i + self.INDMONEY_BREADTH_CHUNK]
                 r = self._broker_quotes(f"{self.INDMONEY_BASE}/market/quotes/full?scrip-codes={','.join(o['code'] for o in chunk)}", headers)
@@ -930,6 +931,12 @@ class NSEBroadMarketFeed:
                         continue
                     if oi > 0:
                         priced += 1
+                        try:
+                            if float(o.get("lot") or 0) > 0:
+                                contracts += oi / float(o["lot"])
+                                oi_with_lot += oi
+                        except (TypeError, ValueError):
+                            pass
                         try:
                             pct, lot = float(q.get("open_interest_change")), float(o.get("lot") or 0)
                             if pct > -100 and lot > 0:
@@ -951,7 +958,9 @@ class NSEBroadMarketFeed:
                 # Only when the broker gave the change for contracts holding 95% of the open interest (it leaves
                 # the figure out for far strikes that barely trade); otherwise unknown
                 "ce_oi_change": int(round(change["CE"])) if oi_with_change >= 0.95 * (ce_oi + pe_oi) else None,
-                "pe_oi_change": int(round(change["PE"])) if oi_with_change >= 0.95 * (ce_oi + pe_oi) else None}
+                "pe_oi_change": int(round(change["PE"])) if oi_with_change >= 0.95 * (ce_oi + pe_oi) else None,
+                # Open Nifty option contracts (calls + puts) for this expiry; only when every priced contract had a lot size
+                "oi_contracts": int(round(contracts)) if oi_with_lot >= ce_oi + pe_oi else None}
 
     def fetch_broad_market_breadth(self) -> Dict[str, Any]:
         """
@@ -1362,6 +1371,7 @@ class NSEBroadMarketFeed:
                 "pcr_regime": pcr_regime,
                 "pcr_label": pcr_label,
                 "index_options_oi": index_opt_oi,
+                "nifty_options_oi_contracts": (chain_pcr or {}).get("oi_contracts") if pcr_source == "NIFTY_CHAIN_INDMONEY" else None,
                 "stock_options_oi": stock_opt_oi,
                 "nifty_futures_price": fut_price,
                 "nifty_futures_basis": fut_basis,

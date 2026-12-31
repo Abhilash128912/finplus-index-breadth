@@ -203,6 +203,7 @@ def test_oi_change_and_nearest_future_in_contracts(monkeypatch):
     assert f._fetch_indmoney_future() is None      # contract list not loaded yet
     got = f._fetch_indmoney_chain_pcr()
     assert (got["ce_oi_change"], got["pe_oi_change"]) == (100, -100)
+    assert got["oi_contracts"] == 300   # 13000/65 calls + 6500/65 puts
     fut = f._fetch_indmoney_future()
     assert (fut["price"], fut["spot"], fut["oi"]) == (25277.0, 25280.4, 100)
 

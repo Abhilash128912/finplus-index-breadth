@@ -1077,6 +1077,10 @@ header button,#run{min-height:40px}
       }
       if (derivInfo.index_options_oi && document.getElementById('index-opt-oi')) {
         document.getElementById('index-opt-oi').textContent = `${(derivInfo.index_options_oi / 1e7).toFixed(2)} Cr Contracts`;
+      } else if (derivInfo.nifty_options_oi_contracts && document.getElementById('index-opt-oi')) {
+        // NSE figure missing: open Nifty option contracts for the nearest expiry, from INDmoney
+        document.getElementById('index-opt-oi').textContent =
+          `${(derivInfo.nifty_options_oi_contracts / 1e5).toFixed(2)} Lakh Contracts (Nifty, ${derivInfo.pcr_expiry || 'this'} expiry, via INDmoney)`;
       }
       if (derivInfo.nifty_futures_oi && document.getElementById('nifty-fut-oi')) {
         document.getElementById('nifty-fut-oi').textContent = `${(derivInfo.nifty_futures_oi / 1e5).toFixed(2)} Lakh Contracts`;
