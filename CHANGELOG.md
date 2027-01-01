@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2027-01-01 - BTST preview label
+### Changed
+- Outside 3:10-3:30 PM IST the BTST panel could say "BTST QUALIFIED" and "ACTIVE BTST CONTRACT" (e.g. at 8:45 AM, from the last session's figures). It now says "PREVIEW ONLY - NOT THE CALL" and explains that the real call is made only between 3:10 and 3:30 PM. Labels only: the BTST check, scores and signals are unchanged.
+
 ## [Unreleased] - 2026-12-30 - card look
 ### Changed
 - New card look, shared by all the apps: black page, charcoal cards, brass buttons, green cards for gains and red for losses, with an arrow so colour is not the only sign. Looks only: no figure, rule, link or page changed. The trend headline is now white; it used to be red even in an uptrend.
