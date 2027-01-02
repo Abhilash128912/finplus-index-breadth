@@ -306,7 +306,7 @@ header button,#run{min-height:40px}
               BEARISH PRESSURE
             </span>
           </div>
-          <p class="text-xs text-slate-400 mt-0.5">Advances vs declines across all ~2,900 main-board NSE equities (NSE live analysis, ETFs excluded)</p>
+          <p id="broad-subtitle" class="text-xs text-slate-400 mt-0.5">Advances vs declines across all ~2,900 main-board NSE equities (NSE live analysis, ETFs excluded)</p>
         </div>
         <div class="text-left md:text-right mono text-xs">
           <div class="text-slate-400"><span id="turnover-label">Total Exchange Turnover</span>: <b id="total-turnover" class="text-white">NO DATA</b></div>
@@ -972,6 +972,16 @@ header button,#run{min-height:40px}
       document.getElementById('broad-adr').textContent = adr == null ? '–' : `${adr} : 1`;
       const uniEl = document.getElementById('broad-universe');
       if (uniEl) uniEl.textContent = bm.universe_name || 'All NSE Listed Equities';
+      // Say where the counts really come from: INDmoney quotes when NSE's site refuses the server
+      const subEl = document.getElementById('broad-subtitle');
+      if (subEl) {
+        const uni = String(bm.universe_name || '');
+        subEl.textContent = uni.includes('INDmoney')
+          ? `Advances vs declines across ${fmtN(totalStocks)} main-board NSE equities (from INDmoney quotes while NSE's site is unavailable, ETFs excluded)`
+          : uni.startsWith('NIFTY 500 only')
+            ? 'Advances vs declines for the NIFTY 500 only (NSE full list unavailable right now)'
+            : 'Advances vs declines across all ~2,900 main-board NSE equities (NSE live analysis, ETFs excluded)';
+      }
 
       document.getElementById('broad-adv-pct').textContent = totalStocks ? `${((adv / totalStocks) * 100).toFixed(1)}% of Market` : '–';
       document.getElementById('broad-dec-pct').textContent = totalStocks ? `${((dec / totalStocks) * 100).toFixed(1)}% of Market` : '–';
